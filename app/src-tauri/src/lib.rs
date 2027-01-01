@@ -23,6 +23,7 @@ mod transport;
 pub mod commands;
 pub mod external;
 pub mod platform;
+pub mod recent;
 pub mod start;
 pub mod vaultfind;
 // docs/contracts/android-phone.md §1, §4.4: pure, compiled on every target (a red-commit stub until AND-2 is built).
@@ -30,6 +31,8 @@ pub mod phone;
 // docs/contracts/android-sync.md §24.1 (D-2812): the sync service guard, compiled on every target so the host tests
 // record its calls (FR-SYN-20 AC-17's L4s part; a red-commit stub until the service is built).
 pub mod syncservice;
+// docs/contracts/android-sync.md §28 (D-3609): compiled on every target, so the host tests run it.
+pub mod syncremove;
 mod shell5b;
 mod shell6a;
 mod strings;
@@ -971,6 +974,38 @@ async fn vault_recent(app: AppHandle, state: State<'_, AppState>) -> Result<Vec<
         .collect())
 }
 
+/// D-3609 (ms3-shell §12.6, FR-VLT-01 AC-36): takes vaults off the list; only the machine-local list changes. The whole
+/// call is refused for the open vault and for one in Tegg's own storage (`sync_remove_vault` removes that one).
+#[tauri::command]
+async fn vault_recent_remove(app: AppHandle, state: State<'_, AppState>, paths: Vec<String>) -> Result<Vec<RecentPlaceDto>, IpcError> {
+    // Under the phone's start gate: a vault that is being opened counts as open.
+    #[cfg(mobile)]
+    let mobile = app.state::<mobile::Mobile>();
+    #[cfg(mobile)]
+    let _gate = mobile.gate.lock().unwrap_or_else(|p| p.into_inner());
+    let open = state.vault.lock().unwrap_or_else(|p| p.into_inner()).as_ref().map(|v| v.path.clone());
+    #[cfg(mobile)]
+    let private = Some(mobilesync::synced_root(&app));
+    #[cfg(desktop)]
+    let private: Option<PathBuf> = {
+        let _ = &app;
+        None
+    };
+    if let Some(kind) = recent::refusal(&paths, open.as_deref(), private.as_deref()) {
+        return Err(err(kind, "the vault can't be taken off the list"));
+    }
+    let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
+    let gone = Vault::unlist(&state.dirs, &paths).map_err(|e| err("Io", e))?;
+    Ok(gone.into_iter().map(|e| RecentPlaceDto { path: e.path.to_string_lossy().into_owned(), index: e.index as u32 }).collect())
+}
+
+/// D-3609 (ms3-shell §12.6, FR-VLT-01 AC-37): `Undo` puts them back at their places.
+#[tauri::command]
+async fn vault_recent_restore(state: State<'_, AppState>, entries: Vec<RecentPlaceDto>) -> Result<(), IpcError> {
+    let entries: Vec<tegg_vault::ListedAt> = entries.into_iter().map(|e| tegg_vault::ListedAt { path: PathBuf::from(e.path), index: e.index as usize }).collect();
+    Vault::relist(&state.dirs, &entries).map_err(|e| err("Io", e))
+}
+
 /// D-220: the logo menu's `About Tegg` shows the standard macOS About panel.
 #[cfg(desktop)]
 #[tauri::command]
@@ -1369,13 +1404,13 @@ fn report_dto(r: &JobReport) -> JobReportDto {
     }
 }
 
-/// android-sync §27.2 (D-3601): on the phone a note is renamed only once every note is there (the core refuses it
-/// without built-in sync); on the desktop always.
+/// android-sync §27.2 (D-3601), android-types §2 (D-3615): on the phone a note is renamed, and a type change that can
+/// touch notes made, only once every note is there (a vault with built-in sync, first run finished); on the desktop always.
 #[cfg_attr(not(mobile), allow(unused_variables))]
-fn renamable_here(app: &AppHandle) -> Result<(), IpcError> {
+pub(crate) fn every_note_here(app: &AppHandle) -> Result<(), IpcError> {
     #[cfg(mobile)]
     if !mobilesync::can_rename(app) {
-        return Err(err("Unsupported", "notes can't be renamed in this vault on the phone"));
+        return Err(err("Unsupported", "this phone may not have every note of the vault"));
     }
     Ok(())
 }
@@ -1383,7 +1418,7 @@ fn renamable_here(app: &AppHandle) -> Result<(), IpcError> {
 /// `note_rename` (FR-FMT-08, FR-LNK-03, D-268): starts a `note-rename` job; `toPath` is the planned path.
 #[tauri::command]
 async fn note_rename(app: AppHandle, state: State<'_, AppState>, path: String, title: String, from_title: String) -> Result<NoteRenameDto, IpcError> {
-    renamable_here(&app)?;
+    every_note_here(&app)?;
     let core = core(&state)?;
     let job = core.jobs().start_note_rename(&path, &title, &from_title).map_err(job_err)?;
     // The plan is made on the job thread at once (one job at a time, D-393); wait for it briefly for `toPath`.
@@ -1458,7 +1493,7 @@ async fn job_interrupted(state: State<'_, AppState>) -> Result<Vec<InterruptedDt
 
 #[tauri::command]
 async fn job_resolve_interrupted(app: AppHandle, state: State<'_, AppState>, job_id: u32, choice: String) -> Result<JobIdDto, IpcError> {
-    renamable_here(&app)?;
+    every_note_here(&app)?;
     let c = if choice == "undo" { ResolveChoice::Undo } else { ResolveChoice::Finish };
     let id = core(&state)?.jobs().resolve_interrupted(job_id as u64, c).map_err(job_err)?;
     // android-sync §27.2 (D-3601): it ends without a `job:progress`, so its files are announced to sync here.
@@ -1816,19 +1851,20 @@ async fn type_get(state: State<'_, AppState>, key: String) -> Result<Option<Type
     Ok(core.type_get(&key).map(type_dto))
 }
 
-#[cfg(desktop)]
 #[tauri::command]
 async fn type_create(state: State<'_, AppState>, name: String, plural: String, folder: Option<String>) -> Result<TypeDto, IpcError> {
     let core = core(&state)?;
     core.type_create_in(&name, &plural, folder.as_deref()).map(type_dto).map_err(core_err)
 }
 
-#[cfg(desktop)]
 #[tauri::command]
-async fn type_patch(state: State<'_, AppState>, key: String, base: Option<VersionDto>, ops: Vec<TypeOpDto>) -> Result<TypeDto, IpcError> {
+async fn type_patch(app: AppHandle, state: State<'_, AppState>, key: String, base: Option<VersionDto>, ops: Vec<TypeOpDto>) -> Result<TypeDto, IpcError> {
     let core = core(&state)?;
     let base = base.as_ref().map(version_from).transpose()?;
     let ops = ops.into_iter().map(type_op).collect::<Result<Vec<_>, _>>()?;
+    if ops.iter().any(TypeOp::needs_every_note) {
+        every_note_here(&app)?;
+    }
     // D-805, D-822: a new folder with objects to move is written by the folder-move job, after its zip.
     let (folders, ops): (Vec<_>, Vec<_>) = ops.into_iter().partition(|o| matches!(o, TypeOp::SetFolder(_)));
     // NFR-REL-02: a folder change is checked against the version the page read, as every type-file write (D-235).
@@ -1852,9 +1888,9 @@ async fn type_patch(state: State<'_, AppState>, key: String, base: Option<Versio
     Ok(type_dto(t))
 }
 
-#[cfg(desktop)]
 #[tauri::command]
-async fn type_delete(state: State<'_, AppState>, key: String, base: VersionDto) -> Result<Vec<String>, IpcError> {
+async fn type_delete(app: AppHandle, state: State<'_, AppState>, key: String, base: VersionDto) -> Result<Vec<String>, IpcError> {
+    every_note_here(&app)?;
     let core = core(&state)?;
     let base = version_from(&base)?;
     core.type_delete(&key, &base).map_err(|e| type_err(&core, &key, e))
@@ -1970,8 +2006,8 @@ fn ui_state_set(app: AppHandle, app_state: State<AppState>, state: UiStateDto) -
     let bytes = serde_json::to_vec_pretty(&state).map_err(|e| err("Io", e))?;
     tegg_vault::write_local_file(&app_state.dirs.root.join(UI_STATE_FILE), &bytes).map_err(|e| err("Io", e))?;
     // ms5-capture §4 (FR-CAP-01 AC-14): the pre-warmed capture windows re-apply the theme and the date format; they get
-    // these two choices only, never the rest of the state.
-    let ui = serde_json::json!({ "theme": state.theme, "dateTime": state.date_time });
+    // these choices only, never the rest of the state.
+    let ui = serde_json::json!({ "theme": state.theme, "themeLight": state.theme_light, "themeDark": state.theme_dark, "dateTime": state.date_time });
     for w in [shell5b::CAPTURE, shell5b::SAVED] {
         let _ = app.emit_to(w, "ui:state", ui.clone());
     }
@@ -1994,7 +2030,7 @@ fn region_locale() -> Option<String> {
 /// test environment the start route and the time zone (`TZ`).
 pub(crate) fn init_script(dirs: &AppDirs) -> String {
     let mut ui = load_ui_state(dirs);
-    if let Some(theme) = test_var("TEGG_THEME").filter(|t| ["system", "light", "dark"].contains(&t.as_str())) {
+    if let Some(theme) = test_var("TEGG_THEME").filter(|t| ["system", "light", "cream", "anthracite", "dark"].contains(&t.as_str())) {
         ui.theme = theme;
     }
     let route = test_var("TEGG_ROUTE");
@@ -2152,7 +2188,7 @@ fn desktop_run() {
         })
         .invoke_handler(tauri::generate_handler![
             vault_current, vault_open, index_search, index_switcher, note_read, note_create, perf_mark, vault_create, vault_pick_dir,
-            vault_last, vault_recent, app_about, vault_types, index_type_counts, index_list, nav_opened, nav_swipe_scroll, ui_state_get, ui_state_set,
+            vault_last, vault_recent, vault_recent_remove, vault_recent_restore, app_about, vault_types, index_type_counts, index_list, nav_opened, nav_swipe_scroll, ui_state_get, ui_state_set,
             link_resolve, embed_load, index_path_by_id, open_external, note_write, note_create_exact, note_trash, note_discard, index_tags, index_conflicts, app_quit, type_get,
             type_create, type_patch, type_delete, type_template, type_usage, index_type_rows, starter_plan, starter_add,
             index_backlinks, index_broken_links, index_duplicate_titles, link_create_plan, link_create,
@@ -2226,9 +2262,9 @@ fn mobile_run() {
         .invoke_handler({
             let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
                 vault_current, vault_open, index_search, index_switcher, note_read, note_create, perf_mark, vault_create,
-                vault_last, vault_recent, vault_types, index_type_counts, index_list, nav_opened, nav_swipe_scroll,
+                vault_last, vault_recent, vault_recent_remove, vault_recent_restore, vault_types, index_type_counts, index_list, nav_opened, nav_swipe_scroll,
                 ui_state_get, ui_state_set, link_resolve, embed_load, index_path_by_id, note_write, note_create_exact,
-                note_trash, note_discard, index_tags, index_conflicts, type_get, type_template, type_usage,
+                note_trash, note_discard, index_tags, index_conflicts, type_get, type_create, type_patch, type_delete, type_template, type_usage,
                 index_type_rows, starter_plan, index_backlinks, index_broken_links, index_duplicate_titles,
                 link_create_plan, link_create, daily_view, daily_dates, daily_draft, daily_create, daily_context,
                 daily_backlinks, note_rename, job_cancel, job_confirm, job_report, job_retry, job_undo, job_redo, job_transform_result, job_interrupted,
@@ -2236,7 +2272,7 @@ fn mobile_run() {
                 shell5b::capture_context, shell5b::capture_create, shell5b::capture_links, shell5b::vault_settings, shell5b::vault_settings_patch, shell5b::inbox_list, shell5b::inbox_count,
                 shell5b::index_versions, shell6a::trash_list, shell6a::object_trash, shell6a::trash_restore, shell6a::media_add,
                 shell6a::media_add_paths, shell4d::tag_objects, shell4d::index_tagged_objects, shell4d::tag_usage,
-                shell4d::tag_new_path, shell4e::jobs_ready, shell4e::review_backfill_start, shell4d::job_plan, shellg1::graph_neighbourhood, shellg1::graph_vault,
+                shell4d::tag_new_path, shell4e::folder_move_preview, shell4e::jobs_ready, shell4e::value_remove_start, shell4e::review_switch_start, shell4e::review_backfill_start, shell4e::type_delete_start, shell4d::job_plan, shellg1::graph_neighbourhood, shellg1::graph_vault,
                 shellpin::pins_get, shellpin::pins_apply, shellrel::index_related, shellcards::type_card_example, shellq::queries_list, shellq::query_get, shellq::query_run, shellq::query_usages,
                 shellq::query_view_usages, mobile::vault_start, mobile::vault_find, mobile::storage_access,
                 mobile::storage_access_settings, mobile::android_open_url, mobile::android_window, mobile::android_recovery_put,

@@ -1,6 +1,9 @@
 // The frame (FR-UX-02, docs/contracts/ms3-shell.md §3.7): title bar with one tab, sidebar, context panel.
 import { isAndroid } from '../platform';
+import type { ThemeChoice, ThemeSetting } from '../theme/apply';
+import { FootButtons } from './ThemeMenu';
 import { PopupMenu, type MenuEntry } from './Menu';
+import { RemovedLine, RemoveVaultButton, useRecentVaults, vaultMenuCommand } from './recentVaults';
 import { vaultColor } from './vaultColor';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../i18n/catalog';
@@ -42,19 +45,68 @@ export type VaultSwitcherProps = {
 
 export function VaultSwitcher({ vault, onOpenPath, onOpenFolder, onCreate, onSettings, label }: VaultSwitcherProps) {
   const button = useRef<HTMLButtonElement>(null);
-  const [recent, setRecent] = useState<RecentVaultDto[] | null>(null);
+  const vaults = useRecentVaults(vault.path);
+  const { list: recent, removed } = vaults;
   const open = recent !== null;
-  const toggle = () => {
-    if (open) { setRecent(null); return; }
-    ipc.vaultRecent().then((r) => setRecent(r), () => setRecent([]));
+  const close = () => vaults.close();
+  const toggle = () => { if (open) close(); else void vaults.load(); };
+  const menu = () => button.current?.parentElement?.querySelector<HTMLElement>('[data-popup="vaults"]') ?? null;
+  const undoButton = () => menu()?.querySelector<HTMLElement>('[data-command="vault.undoRemove"]') ?? null;
+  const rows = () => [...(menu()?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? [])];
+  const rowOf = (path: string | undefined) => path === undefined ? undefined : rows().find((e) => e.dataset.key?.normalize('NFC') === path.normalize('NFC'));
+  // D-3609: the vault whose row gets the focus once the changed list is drawn.
+  const focusNext = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const next = focusNext.current;
+    focusNext.current = null;
+    if (next !== null) (rowOf(next) ?? rows()[0])?.focus();
+  }, [recent]);
+  /** The vault that takes the place of the first of `gone`, or the one before when it was the last (AC-39). */
+  const neighbour = (gone: RecentVaultDto[]) => {
+    const keys = rows().map((e) => e.dataset.key ?? '');
+    const left = keys.filter((k) => !gone.some((g) => g.path === k));
+    const first = keys.findIndex((k) => gone.some((g) => g.path === k));
+    focusNext.current = keys.slice(first + 1).find((k) => left.includes(k)) ?? left[left.length - 1] ?? null;
   };
-  const close = () => setRecent(null);
-  const here = vault.path.normalize('NFC');
+  const remove = (r: RecentVaultDto) => vaults.remove(r, neighbour, rowOf(r.path));
+  const removeMissing = (l: RecentVaultDto[] | null) => {
+    const gone = vaults.missing(l);
+    if (gone.length) void vaults.unlist(gone, () => { focusNext.current = vault.path; });
+  };
+  const undo = () => { void vaults.undo((first) => { focusNext.current = first; }); };
+  const command = useRef(() => {});
+  // A dialog opened meanwhile (the palette again) keeps the focus: nothing opens over it and nothing is removed.
+  command.current = () => { void vaults.load(() => !document.querySelector('[role="dialog"]')).then((l) => removeMissing(l)); };
+  useEffect(() => {
+    if (label) return undefined;
+    const run = () => command.current();
+    vaultMenuCommand.removeMissing = run;
+    return () => { if (vaultMenuCommand.removeMissing === run) vaultMenuCommand.removeMissing = null; };
+  }, [label]);
+  // ⌫ and ⌦ do what the row's × does; ⇥ goes to Undo and back (AC-39).
+  const lastRow = useRef<HTMLElement | null>(null);
+  const onKey = (e: React.KeyboardEvent, focused: HTMLElement | null): boolean => {
+    const r = focused?.getAttribute('role') === 'menuitemradio' ? recent?.find((x) => x.path === focused.dataset.key) : undefined;
+    if ((e.key === 'Backspace' || e.key === 'Delete') && r) {
+      e.preventDefault();
+      if (!e.repeat) remove(r);
+      return true;
+    }
+    if (e.key === 'Tab') {
+      const u = undoButton();
+      if (!u) return false;
+      e.preventDefault();
+      if (focused === u) (lastRow.current?.isConnected ? lastRow.current : rows()[0])?.focus();
+      else if (r) { lastRow.current = focused; u.focus(); }
+      return true;
+    }
+    return false;
+  };
   const entries: MenuEntry[] = [];
   for (const [i, r] of (recent ?? []).slice(0, 9).entries()) {
-    const current = r.path.normalize('NFC') === here;
+    const current = vaults.isOpen(r);
     // D-2910 (FR-VLT-01 AC-35): a synced vault reads as on the Android chooser (FR-VLT-01 AC-32): no private path, the mark.
-    const synced = (r as RecentVaultDto & { synced?: boolean }).synced === true;
+    const synced = r.synced === true;
     entries.push({
       kind: 'radio',
       key: r.path,
@@ -74,11 +126,16 @@ export function VaultSwitcher({ vault, onOpenPath, onOpenFolder, onCreate, onSet
           <kbd>{`⌃⌘${i + 1}`}</kbd>
         </>
       ),
+      shortcuts: current ? undefined : 'Backspace Delete',
+      beside: current ? undefined : <RemoveVaultButton name={r.name} tabIndex={-1} disabled={vaults.isLeaving(r)} onRemove={() => remove(r)} />,
       onChoose: () => { close(); if (current) { button.current?.focus(); return; } onOpenPath(r.path); },
     });
   }
+  const gone = vaults.missing(recent).length;
   entries.push(
+    { kind: 'line', key: 'removed', content: <RemovedLine removed={removed} onUndo={undo} /> },
     { kind: 'separator' },
+    ...(gone > 1 ? [{ kind: 'item', key: 'removeMissing', command: 'vault.removeMissing', content: <span className="menu-title">{t('vault.removeMissing', { count: gone })}</span>, onChoose: () => removeMissing(recent) } as MenuEntry] : []),
     { kind: 'item', key: 'open', content: <span className="menu-title">{t('cmd.openFolderAsVault')}</span>, onChoose: () => { close(); onOpenFolder(); } },
     { kind: 'item', key: 'create', content: <span className="menu-title">{t('cmd.createVault')}</span>, onChoose: () => { close(); onCreate(); } },
     { kind: 'item', key: 'settings', content: <span className="menu-title">{t('vault.settings')}</span>, onChoose: () => { close(); onSettings(); } },
@@ -92,7 +149,9 @@ export function VaultSwitcher({ vault, onOpenPath, onOpenFolder, onCreate, onSet
         <span className="vault-dot" aria-hidden="true" style={{ background: `var(--type-${vaultColor(vault.path)})` }} />
         <span className="vault-name" data-user-content>{vault.name}</span>
       </button>}
-      {open && <PopupMenu label={t('vault.menu')} anchor={button.current} entries={entries} onClose={close} />}
+      {open && <PopupMenu label={t('vault.menu')} anchor={button.current} entries={entries} onClose={close} popupId="vaults" disabledFocusable onKeyDownExtra={onKey}
+        keepOpenOn={() => [document.querySelector<HTMLElement>('.phone-sheet-layer')]} />}
+      {vaults.question}
     </>
   );
 }
@@ -221,8 +280,8 @@ function useToday(): string {
   return d;
 }
 
-/** D-220, D-597: the version at the bottom left opens About and Settings (FR-UX-01 AC-5); no logo in the app. */
-function LogoMenu({ onAbout, onSettings, phone = false }: { onAbout: () => void; onSettings: () => void; phone?: boolean }) {
+/** D-3611: the version's line also has `Theme` and `Vault settings`. D-220, D-597: the version at the bottom left opens About and Settings (FR-UX-01 AC-5); no logo in the app. */
+function LogoMenu({ onAbout, onSettings, children }: { onAbout: () => void; onSettings: () => void; children: React.ReactNode }) {
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   return (
@@ -238,14 +297,18 @@ function LogoMenu({ onAbout, onSettings, phone = false }: { onAbout: () => void;
           { kind: 'item', key: 'settings', content: <span className="menu-title">{t('logo.settings')}</span>, onChoose: () => { setOpen(false); onSettings(); } },
         ]} />
       )}
+      {children}
     </div>
   );
 }
 
-export function Sidebar({ route, types, onGo, onSearch, onNewObject, onNewType, onAbout, conflicts = 0, taskCount = 0, inboxCount = 0, onTasks, pinnedCollapsed = false, onPinnedCollapse, onOpenPinned, variant }: {
+export function Sidebar({ route, types, onGo, onSearch, onNewObject, onNewType, onAbout, conflicts = 0, taskCount = 0, inboxCount = 0, onTasks, pinnedCollapsed = false, onPinnedCollapse, onOpenPinned, theme, onTheme, variant }: {
   /** The phone's Menu page (android-menu §3, RA35; AND-2's drawer before): no New object, Search, New type, Trash, type
    *  menus or drags; Pinned is read-only; Settings after Queries. */
   variant?: 'page';
+  /** D-3611: the stored theme and the footer's choice. */
+  theme: ThemeSetting;
+  onTheme: (c: ThemeChoice) => void;
   /** Slice PIN (FR-HOM-02 AC-3): opening a pinned row focuses the page heading (D-130). */
   onOpenPinned?: (r: Route) => void;
   /** Slice PIN (R132, D-1383): the Pinned section's collapsed state, stored per vault by the caller. */
@@ -349,10 +412,10 @@ export function Sidebar({ route, types, onGo, onSearch, onNewObject, onNewType, 
         <PinnedSection route={route} types={types} onGo={onOpenPinned ?? onGo} collapsed={pinnedCollapsed} onCollapse={(c) => onPinnedCollapse?.(c)} readOnly={page} />
         <div className="section-head">
           <span>{t('frame.types')}</span>
-          {!page && <button tabIndex={0} type="button" className="icon-button small" aria-label={t('frame.newType')} title={t('frame.newType')} data-command="type.new"
+          <button tabIndex={0} type="button" className="icon-button small" aria-label={t('frame.newType')} title={t('frame.newType')} data-command="type.new"
             onClick={(e) => { e.currentTarget.focus(); onNewType(); }}>
             <Icon name="plus" size={14} />
-          </button>}
+          </button>
         </div>
         <ul className="types" aria-label={t('frame.types')} role={page ? 'list' : undefined}>
           {types.map((e) => {
@@ -408,7 +471,9 @@ export function Sidebar({ route, types, onGo, onSearch, onNewObject, onNewType, 
           </div>
         ) : <div className="sidebar-group">{BOTTOM.map(link)}</div>}
       </div>
-      <LogoMenu onAbout={onAbout} onSettings={() => onGo({ id: page ? 'settings' : 'settings/appearance' })} phone={page} />
+      <LogoMenu onAbout={onAbout} onSettings={() => onGo({ id: page ? 'settings' : 'settings/appearance' })}>
+        <FootButtons theme={theme} onTheme={onTheme} onVaultSettings={() => onGo({ id: 'settings/vault' })} phone={page} />
+      </LogoMenu>
     </nav>
   );
 }

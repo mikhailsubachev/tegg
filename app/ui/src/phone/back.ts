@@ -52,17 +52,24 @@ export function commitFocusedProperty(): void {
   if (a) flushSync(() => a.blur());
 }
 
+/** D-3615 (android-types §3): Android may end a hidden app without asking, so a type's field is committed then. The
+ *  folder isn't: a half-typed name would move every note of the type. */
+export function commitHiddenTypeField(): void {
+  const a = propertyField();
+  if (a?.closest('.type-settings') && !a.closest('[data-keep-draft]')) flushSync(() => a.blur());
+}
+
 /** android-sync §27.3 (D-3601): the note's title commits on blur too, so Back renames the note before it leaves it. */
 function commitFocusedTitle(): void {
   const a = typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null);
   if (a?.matches('.phone-title-row .title-field')) flushSync(() => a.blur());
 }
 
-/** The focused property field, if any. */
+/** The focused property field, if any; also a field of a type's settings (D-3615, android-types §3). */
 function propertyField(): HTMLElement | null {
   if (typeof document === 'undefined') return null;
   const a = document.activeElement as HTMLElement | null;
-  return a && a.matches('input, textarea, [contenteditable="true"]') && a.closest('[data-attribute-panel]') ? a : null;
+  return a && a.matches('input, textarea, [contenteditable="true"]') && a.closest('[data-attribute-panel], .type-settings') ? a : null;
 }
 
 /** Focuses the merge banner or the deleted alert when one is shown; true when it did. */

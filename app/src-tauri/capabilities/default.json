@@ -23,6 +23,8 @@
     "allow-vault-pick-dir",
     "allow-vault-last",
     "allow-vault-recent",
+    "allow-vault-recent-remove",
+    "allow-vault-recent-restore",
     "allow-app-about",
     "allow-vault-types",
     "allow-index-type-counts",

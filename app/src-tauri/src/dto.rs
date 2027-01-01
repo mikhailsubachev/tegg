@@ -632,6 +632,13 @@ pub struct RecentVaultDto {
     pub synced: bool,
 }
 
+/// D-3609 (ms3-shell §12.6): a vault taken off the list, and its place before.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct RecentPlaceDto {
+    pub path: String,
+    pub index: u32,
+}
+
 #[derive(Debug, Clone, Serialize, TS)]
 pub struct LastOpenedDto {
     pub path: String,
@@ -655,8 +662,16 @@ pub struct RightPanelDto {
 #[ts(rename_all = "camelCase")]
 pub struct UiStateDto {
     pub version: u32,
-    /// `system`, `light` or `dark`.
+    /// `system`, `light`, `cream`, `anthracite` or `dark` (D-3611).
     pub theme: String,
+    /// D-3611: the themes `system` switches between, `light` | `cream` and `dark` | `anthracite`; missing reads as
+    /// `light` and `dark`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub theme_light: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub theme_dark: Option<String>,
     pub sidebar_open: bool,
     pub right_panel: RightPanelDto,
     /// Attribute strip expanded (FR-TYP-08 AC-5, D-147); a missing field reads as `true`.
@@ -1367,7 +1382,7 @@ fn yes() -> bool {
 
 impl Default for UiStateDto {
     fn default() -> Self {
-        UiStateDto { version: 1, theme: "system".into(), sidebar_open: true, right_panel: RightPanelDto { open: false, tab: "backlinks".into(), width: None }, properties_open: true, type_sort: Default::default(), other_properties_open: false, tasks: None, convert: None, date_time: None, inbox: None, tag_page: None, tags_sort: None, note_width: None, preview: None, type_column_widths: None, vaults: None, queries: None, outline_rail: None, recent_icons: None, related: None, type_views: None, query_column_widths: None, board_folded: None, usage_column_widths: None, usage_folded: None, tag_filter: None, phone_view_sort: None, all_view: None }
+        UiStateDto { version: 1, theme: "system".into(), theme_light: None, theme_dark: None, sidebar_open: true, right_panel: RightPanelDto { open: false, tab: "backlinks".into(), width: None }, properties_open: true, type_sort: Default::default(), other_properties_open: false, tasks: None, convert: None, date_time: None, inbox: None, tag_page: None, tags_sort: None, note_width: None, preview: None, type_column_widths: None, vaults: None, queries: None, outline_rail: None, recent_icons: None, related: None, type_views: None, query_column_widths: None, board_folded: None, usage_column_widths: None, usage_folded: None, tag_filter: None, phone_view_sort: None, all_view: None }
     }
 }
 
@@ -1896,6 +1911,7 @@ pub fn typescript() -> String {
         ObjectRowDto::decl(),
         LastOpenedDto::decl(),
         RecentVaultDto::decl(),
+        RecentPlaceDto::decl(),
         RightPanelDto::decl(),
         TypeSortValue::decl(),
         TypeSortDto::decl(),

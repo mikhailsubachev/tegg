@@ -124,7 +124,7 @@ Saving follows the desktop rules: only what changed is re-serialized (FR-FMT-07)
 
 ### 3.8 No bulk jobs on the phone
 
-Renaming a title (which rewrites links across the vault, FR-FMT-08), type moves, tag renames and schema changes are **not offered** on Android in this version (AP-2007). A bulk rewrite on a vault that is only partly synced is the largest data-loss risk in this plan, and restore points (FR-HIS-04) depend on version history that the phone does not have yet. *(Changed by D-3601: a note can be renamed in a vault that Tegg syncs with Google Drive.)*
+Renaming a title (which rewrites links across the vault, FR-FMT-08), type moves, tag renames and schema changes are **not offered** on Android in this version (AP-2007). A bulk rewrite on a vault that is only partly synced is the largest data-loss risk in this plan, and restore points (FR-HIS-04) depend on version history that the phone does not have yet. *(Changed by D-3601: a note can be renamed in a vault that Tegg syncs with Google Drive; and by D-3615: types are managed on the phone, with changes to several notes only in such a vault.)*
 
 A new object still gets its file name from its title when it is created. Changing the title afterwards is done on the Mac.
 
@@ -205,7 +205,7 @@ Releases follow the desktop convention (D-1514): the same version number, an `.a
 
 - The graph's right panel and any graph on a note page, Related notes, Backlinks panel, object previews (except the graph's own preview sheet), the outline rail. The full-screen local graph is no longer here: it is slice AND-5 (D-3000; plan `docs/archive/plans/and-5-android-graph-plan.md`, ACs `docs/acceptance/android-graph.md`), opened from the bottom bar's fifth item `Graph` (D-2833).
 - Creating or editing saved queries and views; the query block renders but its settings can't be changed.
-- Type settings, schema changes, type moves, title rename, tag rename (§3.8).
+- Type moves and tag rename (§3.8). Title rename came with D-3601, type settings with D-3615.
 - Capacities import, the capture window, the menu bar item, global hotkeys.
 - Mindmap editing, trash management (restore, empty), version history.
 - Tablet layout.

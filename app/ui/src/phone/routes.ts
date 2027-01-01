@@ -15,7 +15,7 @@ export const PHONE_ROUTES: RouteDef[] = [
 
 // Slice AND-5a (android-graph §3): `graph/<path>` is offered; slice VG (§24.6, D-3351): `graph` is the vault graph.
 export const PHONE_NOT_OFFERED: readonly string[] = [
-  'home', 'trash', 'type-settings/<type>', 'help/shortcuts', 'settings/shortcuts',
+  'home', 'trash', 'help/shortcuts', 'settings/shortcuts',
   'settings/menu-bar', 'settings/trash-history', 'settings/previews', 'settings/backups', 'broken-links', 'duplicate-titles',
 ];
 

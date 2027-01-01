@@ -11,6 +11,8 @@ import { FX, NOW, appiumDown, changedPaths, end, need, press, ready, session, su
 after(appiumDown);
 process.on('exit', appiumDown);
 
+/** macOS would capitalize `patro` in its own suggestion bubble, when the Mac's keyboard settings say so. */
+const NO_AUTO_TEXT = ['-NSAutomaticCapitalizationEnabled', 'NO', '-NSAutomaticSpellingCorrectionEnabled', 'NO', '-NSAutomaticPeriodSubstitutionEnabled', 'NO'];
 const PATH = 'Pages/Tabulka.md';
 const HEAD = '| Místo | Kapacita | Cena | Termín |';
 const RULE = '|:---|---:|---|---|';
@@ -44,7 +46,7 @@ test('fr_edt_02_ac49_a_list_and_a_heading_in_a_cell_in_the_real_app', { timeout:
     assert.deepEqual(changedPaths(before, tree(vault)), [PATH], `${what}: no other file is written`);
   };
   try {
-    d = await session(testEnv(support(base), log, { TEGG_VAULT: vault, TEGG_ROUTE: `note/${PATH}`, TEGG_NOW: NOW }));
+    d = await session(testEnv(support(base), log, { TEGG_VAULT: vault, TEGG_ROUTE: `note/${PATH}`, TEGG_NOW: NOW }), { args: NO_AUTO_TEXT });
     assert.ok(await waitMark(log, 'note-ready'), 'Tabulka is shown (note-ready)');
     await need(d, 'Note body', 5000);
     // Hala becomes a list of two items: `- ` at its start, a second item after ⏎

@@ -811,6 +811,71 @@
       "h": 1260,
       "page": "page-tables",
       "title": "Android · editing tables (dark)"
+    },
+    "VaultRemove.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1680,
+      "h": 1150,
+      "page": "page-vault-list",
+      "title": "Remove vaults from the list · Mac (proposal)"
+    },
+    "VaultRemoveDark.dc.html": {
+      "x": 2000,
+      "y": 0,
+      "w": 1680,
+      "h": 1150,
+      "page": "page-vault-list",
+      "title": "Remove vaults from the list · Mac (dark)"
+    },
+    "MobileVaultRemove.dc.html": {
+      "x": 0,
+      "y": 1270,
+      "w": 1920,
+      "h": 1310,
+      "page": "page-vault-list",
+      "title": "Remove vaults from the list · Android (proposal)"
+    },
+    "MobileVaultRemoveDark.dc.html": {
+      "x": 2000,
+      "y": 1270,
+      "w": 1920,
+      "h": 1310,
+      "page": "page-vault-list",
+      "title": "Remove vaults from the list · Android (dark)"
+    },
+    "Themes.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1680,
+      "h": 1360,
+      "page": "page-themes",
+      "title": "Cream and Anthracite · Mac (proposal)"
+    },
+    "ThemeTry.dc.html": {
+      "x": 1760,
+      "y": 0,
+      "w": 1280,
+      "h": 820,
+      "page": "page-themes",
+      "title": "Try the themes · press Play, then use the footer",
+      "is_interactive": true
+    },
+    "ThemeFooter.dc.html": {
+      "x": 0,
+      "y": 1480,
+      "w": 1680,
+      "h": 1650,
+      "page": "page-themes",
+      "title": "Footer: theme and vault settings · Mac (proposal)"
+    },
+    "MobileThemes.dc.html": {
+      "x": 0,
+      "y": 3250,
+      "w": 2380,
+      "h": 1180,
+      "page": "page-themes",
+      "title": "Themes and footer · Android (proposal)"
     }
   },
   "createdOnFiles": {
@@ -916,7 +981,15 @@
     "Tables.dc.html",
     "TablesDark.dc.html",
     "MobileTables.dc.html",
-    "MobileTablesDark.dc.html"
+    "MobileTablesDark.dc.html",
+    "VaultRemove.dc.html",
+    "VaultRemoveDark.dc.html",
+    "MobileVaultRemove.dc.html",
+    "MobileVaultRemoveDark.dc.html",
+    "Themes.dc.html",
+    "ThemeTry.dc.html",
+    "ThemeFooter.dc.html",
+    "MobileThemes.dc.html"
   ],
   "pages": [
     {
@@ -1006,6 +1079,14 @@
     {
       "id": "page-tables",
       "name": "Tables"
+    },
+    {
+      "id": "page-vault-list",
+      "name": "Vault list"
+    },
+    {
+      "id": "page-themes",
+      "name": "Themes"
     }
   ],
   "title": "Tegg – Edit note page"

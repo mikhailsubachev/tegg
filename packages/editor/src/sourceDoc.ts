@@ -6,7 +6,7 @@ import type { Editor, JSONContent } from '@tiptap/core'
 import type { Node as PMNode, Schema } from '@tiptap/pm/model'
 import { splitRow, mapLabel, markdownTree, parse, queryFences, renderBlock, setMindmapLayout, type Doc } from '@tegg/doc'
 import type { List, ListItem } from 'mdast'
-import { blockToPM, cellInline, edgeSpacesOutside, labelLine, labelWord, pmToBlock } from './convert'
+import { blockToPM, cellInline, labelLine, labelWord, plainAddresses, pmToBlock, writtenMarks } from './convert'
 
 export interface Loaded {
   doc: Doc
@@ -625,7 +625,7 @@ function tablePatch(original: PMNode, node: PMNode, raw: string): string | null 
     row.forEach((cell, _, c) => {
       const as = (r < original.childCount && cell.content.eq(original.child(r).child(c).content) ? kept.get(own(r, c)) : undefined) ?? kept.get(JSON.stringify(cell.content.toJSON()))
       if (as !== undefined) { cells.push(as); return }
-      const md = renderBlock(pmToBlock({ type: 'paragraph', content: cellInline(cell.toJSON().content ?? []) }))
+      const md = renderBlock(pmToBlock({ type: 'paragraph', attrs: { cell: true }, content: cellInline(cell.toJSON().content ?? []) }))
       cells.push(md.replace(/\n/g, ' ').replace(/(\\*)\|/g, (m, b: string) => (b.length % 2 ? m : `${b}\\|`)))
     })
     out.push(`| ${cells.join(' | ')} |`.normalize('NFC'))
@@ -988,15 +988,13 @@ export function comparable(json: JSONContent): JSONContent {
   }
   const out: JSONContent = { type: json.type }
   if (Object.keys(attrs).length) out.attrs = attrs
-  // An e-mail address in text always reads back as a GFM autolink literal (`mailto:` link with the address as its
-  // text), even when written `\@`; it is the same content as the typed text (bug_3d_fr_edt_08_email_in_body_saves).
   // `code` on a chip, a tag or a line break has no written form: the text around it carries it (D-3607, FR-EDT-08).
-  const marks = json.marks?.filter((m) => !(m.type === 'code' && json.type !== 'text') && !(m.type === 'link' && json.text !== undefined && m.attrs?.href === `mailto:${json.text}`))
+  const marks = json.marks?.filter((m) => !(m.type === 'code' && json.type !== 'text'))
   if (marks?.length) out.marks = marks
   if (json.text !== undefined) out.text = json.text.replace(/\r\n/g, '\n').normalize('NFC')
   if (json.content) {
     let content: JSONContent[] = []
-    for (const c of edgeSpacesOutside(json.content).map(comparable)) {
+    for (const c of writtenMarks(plainAddresses(json.content)).map(comparable)) {
       const t = c.type === 'rawInline' ? { type: 'text', text: String(c.attrs?.source ?? ''), ...(c.marks ? { marks: c.marks } : {}) } : c
       const prev = content[content.length - 1]
       if (t.type === 'text' && prev?.type === 'text' && JSON.stringify(prev.marks ?? []) === JSON.stringify(t.marks ?? [])) prev.text += t.text!

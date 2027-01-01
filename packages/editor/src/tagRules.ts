@@ -28,9 +28,10 @@ function chars(block: PMNode): Char[] {
 }
 
 /** The block's inline content with tags where the Markdown parser would see them. */
-function retokenize(block: PMNode, schema: Schema): Fragment {
+function retokenize(block: PMNode, schema: Schema, inCell: boolean): Fragment {
   const cs = chars(block)
-  const str = cs.map((c) => (c.atom ? ATOM : c.ch)).join('')
+  // A line break starts a line, where a tag can stand (dialect §5); in a table cell it is `<br>`, on the same line.
+  const str = cs.map((c) => (!c.atom ? c.ch : c.atom.type.name === 'hardBreak' && !inCell ? '\n' : ATOM)).join('')
   const spans = new Map<number, number>()
   for (const m of str.matchAll(TAG)) spans.set(m.index!, m.index! + m[0].length)
   const nodes: PMNode[] = []
@@ -67,6 +68,12 @@ function retokenize(block: PMNode, schema: Schema): Fragment {
   }
   flush()
   return Fragment.from(nodes)
+}
+
+const inCell = (doc: PMNode, pos: number): boolean => {
+  const at = doc.resolve(pos)
+  for (let d = at.depth; d > 0; d--) if (/^table(Cell|Header)$/.test(at.node(d).type.name)) return true
+  return false
 }
 
 const sameMarks = (a: readonly Mark[], b: readonly Mark[]) => a.length === b.length && a.every((m, i) => m.eq(b[i]))
@@ -114,7 +121,7 @@ export const TagRules = Extension.create({
               if (!node.isTextblock || node.type.name === 'codeBlock') return true
               if (seen.has(pos)) return false
               seen.add(pos)
-              const next = retokenize(node, newState.schema)
+              const next = retokenize(node, newState.schema, inCell(newState.doc, pos))
               if (next.eq(node.content)) return false
               // Replace only the differing middle part, so the cursor keeps its place.
               let a = 0

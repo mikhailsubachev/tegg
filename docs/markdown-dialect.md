@@ -130,7 +130,7 @@ A **block** is a top-level CommonMark/GFM construct. Text between blocks (blank 
 | Wikilink (FR-FMT-03) | `[[Target]]`, `[[Target\|alias]]`, `[[Target#Heading]]`, `[[Target#^blockid]]` | old form; still written in properties, query blocks and the cases below. Inside table cells the `\|` form |
 | Embed (FR-FMT-04) | `![[Target]]`, `![[Target#Heading]]`, `![[Target#^id]]`, `![[Target\|card]]` | the written form of a note embed: `full`, `card` or `link` after `\|` sets its display mode (read case-insensitively, written lower case); other text after `\|` is kept and ignored (D-416) |
 | Embedded file | `![[img.png]]`, `![[img.png\|400]]`, `![[img.png\|400x300]]`, `![[doc.pdf#page=3]]` | old form; still written for an image in a mindmap, a PDF embedded inside a sentence (D-3212), and text after `\|` that isn't a width |
-| Autolink literal (GFM) | `https://example.com`, `eva@example.com` | a bare URL or e-mail address is a link (GFM; an escape like `eva\@example.com` doesn't stop it). Written bare, as typed: no `\@` escape; a link whose text is its URL or address is written bare too. So typed text with an address and a `mailto:` link with the address as its text are the same content (bug fix 2026-10-15, FR-EDT-08) |
+| Autolink literal (GFM) | `https://example.com`, `eva@example.com` | a bare URL or e-mail address is a link (GFM; an escape like `eva\@example.com` doesn't stop it). Written bare, as typed: no `\@` escape; a link whose text is its URL or address is written bare too. So typed text with an address and a `mailto:` link with the address as its text are the same content (bug fix 2026-10-15, FR-EDT-08). The same goes for web addresses, also ones that start with `www.`. An address is its text: plain text typed right after one extends it. Where formatted text or a line break right after an address would be read as part of it, the address is written `<https://…>` (`<https://a.cz/>*x*`), a `www.` address or one with a `|` in a table cell with escapes (`www\.a.cz/*x*`) (D-3610) |
 | Block ID | ` ^abc123` at the end of a block | `[A-Za-z0-9-]+` |
 | Tag (FR-FMT-10) | `#name` | see below |
 | Comment | `%%text%%` inline | preserved, hidden in the editor |
@@ -155,6 +155,8 @@ A **block** is a top-level CommonMark/GFM construct. Text between blocks (blank 
 ### Tags
 
 A tag is `#` followed by one or more of: Unicode letters, combining marks (for NFD text), digits, `_`, `-`, `/` (D-40: `/` is part of a flat name), containing **at least one non-digit**, where `#` is at the start of a line or after whitespace or `(`. Not tags: `#1`, `# Heading` (space after `#`), `#` inside URLs (`site.com/#x`), code, links or math (D-64). Matching is case-insensitive and NFC; the stored spelling is kept.
+
+So `**#tag**` is not a tag. A tag that would start bold, italic or strikethrough text is written before it, with the signs, links and code that touch it: `#tag, **more**`. Inside such text it stays: `**more #tag**` (D-3610).
 
 ## 6. Link resolution
 

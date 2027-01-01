@@ -28,7 +28,7 @@ import { SearchPage } from './pages/SearchPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { TypePage } from './pages/TypePage';
 import type { SortDto } from './ipc/queries';
-import { TypeSettingsPage } from './pages/TypeSettingsPage';
+import { TypeSettingsPage, typeWrites } from './pages/TypeSettingsPage';
 import { createObject, prepareObject, type Prepared } from './types/create';
 import { NewTypeDialog } from './types/NewTypeDialog';
 import { StarterTypesDialog } from './types/StarterTypesDialog';
@@ -45,7 +45,8 @@ import { ROUTES, SHORTCUTS, routeDef } from './shell/registry';
 import { parseRoute, routeString, type Route, sameRoute } from './shell/routes';
 import { createdMarker, settleCreated } from './shell/created';
 import { typeEntries } from './shell/types';
-import { applyTheme } from './theme/apply';
+import { applyTheme, readTheme } from './theme/apply';
+import { schemeOf } from './theme/tokens';
 import { BrokenLinksPage } from './links/BrokenLinksPage';
 import { CreateLinkOffer } from './links/CreateLinkOffer';
 import { openUrl } from './links/external';
@@ -143,11 +144,12 @@ import { phoneRouteOffered } from './phone/routes';
 import { PhoneGraphPage, graphHooks, type PhoneGraphNav } from './phone/PhoneGraphPage';
 import { NOTE_DATES_ID, noteDateEntries } from './types/NoteDatesLines';
 import { noteTabHooks, type PhoneTabsHost } from './phone/NoteTabs.tsx';
-import { commitFocusedProperty, focusBlockingAlert, setHistoryBack } from './phone/back';
+import { commitFocusedProperty, commitHiddenTypeField, focusBlockingAlert, setHistoryBack } from './phone/back';
 import { NOTE_TAB_COMMANDS } from './phone/noteTabs';
 import { PHONE_GRAPH } from './phone/commands';
 import { onResolved, setSystemDark, resolve as resolveTheme } from './theme/apply';
 import { VaultSwitcher } from './shell/Frame';
+import { vaultMenuCommand } from './shell/recentVaults';
 import { PopupMenu, type MenuEntry } from './shell/Menu';
 
 const DAILY = 'daily/YYYY-MM-DD';
@@ -353,8 +355,9 @@ export function App() {
       const now = performance.now();
       if (now - at < 50) return; // `pagehide` right after `visibilitychange` runs the same flush once
       at = now;
+      commitHiddenTypeField();
       const api = noteApi.current;
-      const flushed = api?.flushHidden ? api.flushHidden().catch(() => {}) : flushNote();
+      const flushed = (api?.flushHidden ? api.flushHidden().catch(() => {}) : flushNote()).then(() => typeWrites());
       // Slice AND-4 (android-sync §10.5): the upload-only run of `hidden` starts after the flush.
       if (builtIn()) void flushed.then(() => syncIpc.signal('hidden')).catch(() => {});
     };
@@ -407,7 +410,8 @@ export function App() {
 
   // ------------------------------------------------------------------ theme and machine-local UI state (D-128)
   uiRef.current = ui;
-  useLayoutEffect(() => applyTheme(ui.theme as ThemeChoice), [ui.theme]);
+  const theme = readTheme(ui);
+  useLayoutEffect(() => applyTheme(theme.choice, theme.pair), [theme.choice, theme.pair.light, theme.pair.dark]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if ((window as { __TEGG_UI_STATE__?: unknown }).__TEGG_UI_STATE__) {
       uiLoaded.current = true;
@@ -1267,10 +1271,13 @@ export function App() {
         openVaultPath(r.path);
       }, () => {});
     },
+    // D-3609: after the palette gave the focus back (D-139); focus mode has no title bar, so it ends.
+    removeMissingVaults: () => { setFocusMode(false); setTimeout(() => vaultMenuCommand.removeMissing?.(), 0); },
     // AND-1 (RA4): the phone has no folder dialog; `Open folder as vault…` shows the Android chooser.
     openFolder: () => { if (isAndroid()) { setDialog(null); void flushNote().then(() => setChooser({ form: false })); return; } void ipc.vaultPickDir().then((p) => { if (p) openVaultPath(p); }, () => {}); },
     about: () => { void ipc.appAbout().catch(() => {}); },
     setTheme: (c: ThemeChoice) => updateUi((u) => ({ ...u, theme: c })),
+    setThemePair: (p) => updateUi((u) => ({ ...u, ...(p.light ? { themeLight: p.light } : {}), ...(p.dark ? { themeDark: p.dark } : {}) })),
     // Slice P (R106): each does nothing without a reference or a chip at the caret (FR-UX-03 AC-19).
     showPreview: () => { setTimeout(() => showPreviewAction()?.(), 0); }, // after the palette gave the focus back (D-139)
     setPreviewMode: (m) => { if (getPreviewPrefs().mode !== m) updatePrefs((d) => ({ ...d, mode: m })); },
@@ -1432,8 +1439,8 @@ export function App() {
     if (!phone) return;
     setSystemDark(nativeState().systemDark);
     const offNative = onNative((n) => setSystemDark(n.systemDark));
-    const offTheme = onResolved((name) => { void syncWindow(name === 'dark'); });
-    void syncWindow(resolveTheme(ui.theme as ThemeChoice) === 'dark');
+    const offTheme = onResolved((name) => { void syncWindow(schemeOf(name) === 'dark'); });
+    void syncWindow(schemeOf(resolveTheme(theme.choice, theme.pair)) === 'dark');
     return () => { offNative(); offTheme(); };
   }, [phone]); // eslint-disable-line react-hooks/exhaustive-deps
   const listRef = useRef(list);
@@ -1473,8 +1480,8 @@ export function App() {
     const w = window as { __TEGG_TEST__?: Record<string, unknown> };
     // On the phone the registry follows the shown page's controls (page-local commands, D-2463, D-2474), so it is read
     // live rather than from the memoized list.
-    w.__TEGG_TEST__ = { ...(w.__TEGG_TEST__ ?? {}), commands: () => (isPhone() ? commands(ctxRef.current) : list).map((c) => c.id), routes: () => ROUTES.map((r) => r.id) };
-  }, [list]);
+    w.__TEGG_TEST__ = { ...(w.__TEGG_TEST__ ?? {}), commands: () => (isPhone() ? commands(ctxRef.current).filter((c) => !chooserShown || !c.needsVault) : list).map((c) => c.id), routes: () => ROUTES.map((r) => r.id) };
+  }, [list, chooserShown]);
 
   // Focus returns to where it was as soon as the dialog is gone, before the next key (D-139).
   const closeDialog = useCallback(() => {
@@ -1768,7 +1775,7 @@ export function App() {
     if (syncSetup) return withShare(<SyncSetup startScreen onOpened={(v) => { setSyncSetup(false); openedHere(v); }} onLeave={() => setSyncSetup(false)} />);
     return withShare(
       <>
-        <AndroidChooser key={chooser ? `c${chooser.form}` : 'none'} onOpened={openedHere} startWithForm={chooser?.form ?? false} onSyncSetup={() => setSyncSetup(true)} />
+        <AndroidChooser key={chooser ? `c${chooser.form}` : 'none'} onOpened={openedHere} openPath={vault?.path ?? null} startWithForm={chooser?.form ?? false} onSyncSetup={() => setSyncSetup(true)} />
         {dialog === 'palette' && <Palette list={available_commands} onRun={(c) => { closeDialog(); run(c); }} onClose={closeDialog} />}
       </>,
     );
@@ -2000,7 +2007,8 @@ export function App() {
         refresh={refresh}
         heading={heading}
         onDeleted={() => { loadTypes(); void go({ id: 'type/<type>', param: 'page' }); }}
-        onOpenTrash={() => { void go({ id: 'trash' }); }}
+        onOpenTrash={phone ? undefined : () => { void go({ id: 'trash' }); }}
+        complete={!phone || (sync?.route === 'builtIn' && sync.canRename)}
         request={{ section: route.section, focus: route.focus, nonce: navKey }}
         onAddView={() => { void go({ id: 'type/<type>', param: key, focus: 'views.new' }); }}
       />
@@ -2048,7 +2056,7 @@ export function App() {
     body = <PhoneVaultSettings heading={heading} vault={vault} types={types}
       switcher={<VaultSwitcher label={t('phone.settings.switchVault')} vault={vault} onOpenPath={openVaultPath} onOpenFolder={actions.openFolder} onCreate={() => actions.openChooser(true)} onSettings={() => { void go({ id: 'settings/vault' }); }} />} />;
   } else if (route?.id.startsWith('settings/') && def) {
-    body = <SettingsPage id={route.id} theme={ui.theme as ThemeChoice} heading={heading} onSection={(id) => go({ id })} onTheme={actions.setTheme}
+    body = <SettingsPage id={route.id} theme={theme.choice} pair={theme.pair} onPair={actions.setThemePair} heading={heading} onSection={(id) => go({ id })} onTheme={actions.setTheme}
       outlineRail={ui.outlineRail !== false} onOutlineRail={(on) => updateUi((u) => ({ ...u, outlineRail: on }))}
       vault={vault} types={types} refresh={refresh} dateTime={ui.dateTime} onDateTime={(dt) => updateUi((u) => ({ ...u, dateTime: dt }))}
       onStarter={() => actions.addStarterTypes?.()} onOpenFolder={actions.openFolder} phone={phone}
@@ -2065,6 +2073,11 @@ export function App() {
   const tabIcon = route?.id === 'note/<path>' ? typeIconName(meta?.type ?? 'page', types.find((x) => x.key === meta?.type)?.icon) : route?.id === 'type/<type>' ? typeIconName(route.param ?? '', typeEntry?.icon) : routeIcon(route?.id ?? '');
   const named = userNamed ? <span data-user-content>{pageName}</span> : pageName;
 
+  // On the phone a sheet (D-3615, android-types §3).
+  const newTypeDialog = dialog === 'newType' && (
+    <NewTypeDialog key={defineValue ?? ''} sheet={phone} opener={returnFocus.current} fromValue={defineValue ?? undefined} types={types} undefinedKeys={Object.keys(counts).filter((k) => !types.some((x) => x.key === k))} onClose={closeDialog}
+      onCreated={(created) => { setDialog(null); loadTypes(); void go({ id: 'type-settings/<type>', param: created.key.normalize('NFC') }); }} />
+  );
   const interruptedJobs = <InterruptedJobs jobs={interrupted} onDone={(id) => setInterrupted((l) => l.filter((x) => x.jobId !== id))} />;
   if (phone && vault) {
     // Slice AND-2 (android-phone §8): the phone frame instead of the title bar, sidebar, panel and palette.
@@ -2096,12 +2109,14 @@ export function App() {
           <h1 ref={heading} tabIndex={-1} className="sr-only">{t('phone.menu')}</h1>
           <Sidebar
             variant="page"
+            theme={theme}
+            onTheme={actions.setTheme}
             route={route}
             types={typeEntries(types, counts).filter((e) => e.key !== 'task')}
             onGo={(r) => { void go(r); }}
             onSearch={actions.openSearch}
             onNewObject={() => {}}
-            onNewType={() => {}}
+            onNewType={() => actions.newType?.()}
             onAbout={() => {}}
             conflicts={phoneConflicts}
             taskCount={taskBadge}
@@ -2190,6 +2205,7 @@ export function App() {
                     onChoose={(key) => { setTypeChooser(null); typeChooser.onPick(key); }} />
                 </Sheet>
               )}
+              {newTypeDialog}
               {offer && (
                 <CreateLinkOffer req={offer} types={types} onClose={() => setOffer(null)} sheet
                   onCreated={(p) => { if (offer.stay) return; justCreated.current = p.normalize('NFC'); openNote(p); }}
@@ -2217,6 +2233,8 @@ export function App() {
       <div className="frame">
         {showSidebar && (
           <Sidebar
+            theme={theme}
+            onTheme={actions.setTheme}
             route={route ?? { id: 'inbox' }}
             types={typeEntries(types, counts).filter((e) => e.key !== 'task') /* D-516: the Tasks entry covers it */}
             // A click on the entry of the page shown moves the focus to its heading, as a navigation would (FR-UX-03 AC-11).
@@ -2291,10 +2309,7 @@ export function App() {
           </div>
         </div>
       )}
-      {dialog === 'newType' && (
-        <NewTypeDialog key={defineValue ?? ''} fromValue={defineValue ?? undefined} types={types} undefinedKeys={Object.keys(counts).filter((k) => !types.some((x) => x.key === k))} onClose={closeDialog}
-          onCreated={(created) => { setDialog(null); loadTypes(); void go({ id: 'type-settings/<type>', param: created.key.normalize('NFC') }); }} />
-      )}
+      {newTypeDialog}
       {draftType && (
         <TypeMenu at={draftType.at} current={route?.id === 'new/<type>' ? route.param : undefined}
           onClose={() => { setDraftType(null); noteApi.current?.placeFocus(); }}

@@ -1,10 +1,11 @@
 // Slice AND-1 (docs/contracts/android-shell.md §9.3; FR-VLT-01 AC-23, AC-25, AC-26, RA4): choosing a vault on the phone,
 // without a folder dialog (F4): recent vaults, the vaults found in shared storage, a typed path and New vault.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n/catalog';
 import { errorKind, ipc } from '../ipc/client';
 import { Icon } from '../shell/Icon';
-import type { FoundVaultDto, RecentVaultDto, VaultInfo } from '../ipc/types';
+import type { FoundVaultDto, VaultInfo } from '../ipc/types';
+import { RemovedLine, RemoveVaultButton, useRecentVaults } from '../shell/recentVaults';
 import { errorMessage } from './Chooser';
 
 /** RA5's text for a refused path or vault (the `IpcError` kinds of contract §2.2). */
@@ -15,26 +16,38 @@ function refusal(kind: string): { title: string; hint?: string } {
   return { title: errorMessage(kind) };
 }
 
-export function AndroidChooser({ onOpened, failed, startWithForm = false, onSyncSetup }: {
+export function AndroidChooser({ onOpened, failed, openPath = null, startWithForm = false, onSyncSetup }: {
   onOpened: (v: VaultInfo) => void;
   /** Slice AND-4 (android-sync §12.4): `Sync a vault from Google Drive` opens the setup. */
   onSyncSetup?: () => void;
   /** RA3 `failed`: the remembered vault that couldn't be opened (FR-VLT-01 AC-7). */
   failed?: { path: string; kind: string } | null;
+  /** The open vault, when the chooser is shown over one: it has no × (D-3609, FR-VLT-01 AC-42). */
+  openPath?: string | null;
   startWithForm?: boolean;
 }) {
   const [form, setForm] = useState(startWithForm);
-  const [recent, setRecent] = useState<RecentVaultDto[]>([]);
+  const vaults = useRecentVaults(openPath);
+  const recent = (vaults.list ?? []).filter((x) => x.exists);
   const [found, setFound] = useState<FoundVaultDto[] | null>(null);
   const [path, setPath] = useState('');
   const [message, setMessage] = useState<{ title: string; hint?: string } | null>(failed ? { title: t('chooser.android.failed', { path: failed.path }) } : null);
 
   useEffect(() => {
     let live = true;
-    ipc.vaultRecent().then((r) => { if (live) setRecent(r.filter((x) => x.exists)); }, () => {});
+    void vaults.load();
     ipc.vaultFind().then((f) => { if (live) setFound(f); }, () => { if (live) setFound([]); });
     return () => { live = false; };
   }, []);
+
+  const section = useRef<HTMLElement>(null);
+  const hadLine = useRef(false);
+  // D-3609: the focus goes from the removed row to `Undo`, and from `Undo` to the list (a screen reader goes on from there).
+  useEffect(() => {
+    const line = vaults.removed !== null;
+    if (line || hadLine.current) section.current?.querySelector<HTMLElement>(line ? '[data-command="vault.undoRemove"]' : '[data-command="vault.openRecent"]')?.focus({ preventScroll: true });
+    hadLine.current = line;
+  }, [vaults.removed]);
 
   const open = async (p: string) => {
     setMessage(null);
@@ -60,12 +73,12 @@ export function AndroidChooser({ onOpened, failed, startWithForm = false, onSync
                 {message.hint && <p>{message.hint}</p>}
               </div>
             )}
-            {recent.length > 0 && (
-              <section aria-label={t('chooser.android.recent')}>
+            {(recent.length > 0 || vaults.removed) && (
+              <section ref={section} aria-label={t('chooser.android.recent')}>
                 <h2>{t('chooser.android.recent')}</h2>
                 <ul className="vault-list">
-                  {recent.map((r) => { const synced = (r as RecentVaultDto & { synced?: boolean }).synced; return (
-                    <li key={r.path}>
+                  {recent.map((r) => { const synced = r.synced; const isOpen = vaults.isOpen(r); return (
+                    <li key={r.path} className="vault-row">
                       <button tabIndex={0} type="button" data-command="vault.openRecent" onClick={() => void open(r.path)}>
                         <span className="vault-icon"><Icon name="clock" size={18} /></span>
                         <span className="vault-text">
@@ -76,13 +89,13 @@ export function AndroidChooser({ onOpened, failed, startWithForm = false, onSync
                             : <span className="path" data-user-content>{r.path}</span>}
                         </span>
                         {/* Slice AND-4 (android-sync §12.9, FR-VLT-01 AC-32): a synced vault's mark. */}
-                        {synced
-                          ? <span className="vault-mark"><Icon name="cloud" size={12} />{t('sync.mark')}</span>
-                          : <span className="phone-flow-chevron"><Icon name="chevron-right" size={18} /></span>}
+                        {synced && <span className="vault-mark"><Icon name="cloud" size={12} />{t('sync.mark')}</span>}
                       </button>
+                      {!isOpen && <RemoveVaultButton name={r.name} tabIndex={0} disabled={vaults.isLeaving(r)} onRemove={(x) => vaults.remove(r, undefined, x)} />}
                     </li>
                   ); })}
                 </ul>
+                <RemovedLine removed={vaults.removed} onUndo={() => void vaults.undo()} />
               </section>
             )}
             <section aria-label={t('chooser.android.found')}>
@@ -127,6 +140,7 @@ export function AndroidChooser({ onOpened, failed, startWithForm = false, onSync
           </>
         )}
       </div>
+      {vaults.question}
     </main>
   );
 }

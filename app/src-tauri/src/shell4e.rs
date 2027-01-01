@@ -2,11 +2,11 @@
 //! the UI's transform bridge being ready (D-819). The folder save goes through `type_patch` (lib.rs, D-822).
 
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{AppHandle, State};
 use tegg_core::tegg_jobs::{JobOp, MapTarget, PropertyMap};
 
 use crate::dto::JobStartDto;
-use crate::{core, job_err, AppState, IpcError};
+use crate::{core, every_note_here, job_err, AppState, IpcError};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -76,7 +76,6 @@ pub struct CountDto {
     pub count: u32,
 }
 
-#[cfg(desktop)]
 #[tauri::command]
 pub async fn folder_move_preview(state: State<'_, AppState>, r#type: String, folder: String) -> Result<CountDto, IpcError> {
     Ok(CountDto { count: core(&state)?.folder_move_count(&r#type, &folder) as u32 })
@@ -129,22 +128,22 @@ pub struct ReviewBackfillStartDto {
 
 /// Starts a `value-remove` job (FR-TYP-04 AC-6…AC-9) that stops in `confirm`; the dialog reads `job_plan`. Refusals
 /// come from `Jobs::start` (D-853).
-#[cfg(desktop)]
 #[tauri::command]
-pub async fn value_remove_start(state: State<'_, AppState>, r#type: String, key: String) -> Result<JobStartDto, IpcError> {
+pub async fn value_remove_start(app: AppHandle, state: State<'_, AppState>, r#type: String, key: String) -> Result<JobStartDto, IpcError> {
+    every_note_here(&app)?;
     crate::shell4d::started(core(&state)?.jobs().start(JobOp::ValueRemove { r#type, key }))
 }
 
 /// ms4-jobs §15.5: starts a `review-switch` job (FR-TYP-12 AC-5…AC-11) that stops in `confirm`.
-#[cfg(desktop)]
 #[tauri::command]
-pub async fn review_switch_start(state: State<'_, AppState>, r#type: String, on: bool) -> Result<JobStartDto, IpcError> {
+pub async fn review_switch_start(app: AppHandle, state: State<'_, AppState>, r#type: String, on: bool) -> Result<JobStartDto, IpcError> {
+    every_note_here(&app)?;
     crate::shell4d::started(core(&state)?.jobs().start(JobOp::ReviewSwitch { r#type, on }))
 }
 
 /// Starts a `type-delete` job (FR-TYP-05 AC-6…AC-9) that stops in `confirm`.
-#[cfg(desktop)]
 #[tauri::command]
-pub async fn type_delete_start(state: State<'_, AppState>, r#type: String) -> Result<JobStartDto, IpcError> {
+pub async fn type_delete_start(app: AppHandle, state: State<'_, AppState>, r#type: String) -> Result<JobStartDto, IpcError> {
+    every_note_here(&app)?;
     crate::shell4d::started(core(&state)?.jobs().start(JobOp::TypeDelete { r#type }))
 }

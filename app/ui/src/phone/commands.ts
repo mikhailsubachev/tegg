@@ -15,6 +15,7 @@ export const PHONE_FRAME_COMMANDS: readonly string[] = [
   'tasks.go', 'tags.go', 'queries.go', 'goto.type:<key>', 'vault.switch', 'vault.recent.1', 'vault.recent.2',
   'vault.recent.3', 'vault.recent.4', 'vault.recent.5', 'vault.recent.6', 'vault.recent.7', 'vault.recent.8',
   'vault.recent.9', 'vault.openFolder', 'vault.create', 'app.logoMenu', 'theme.system', 'theme.light', 'theme.dark',
+  'app.themeMenu', 'theme.cream', 'theme.anthracite', 'theme.whenLight.light', 'theme.whenLight.cream', 'theme.whenDark.anthracite', 'theme.whenDark.dark',
   'mindmap.showMap', 'mindmap.showList', 'mindmap.zoomIn', 'mindmap.zoomOut', 'mindmap.fit', 'mindmap.fullScreen',
   'mindmap.closeFullScreen', 'android.openSettings',
 ];
@@ -26,15 +27,13 @@ export const PHONE_HIDDEN_COMMANDS: readonly string[] = [
   'preview.*', 'link.edit', 'link.remove', 'outline.*', 'panel.*', 'related.toggleLinked', 'graph.*',
   'sidebar.pinned.moveUp', 'sidebar.pinned.moveDown', 'tags.new', 'tag.*', 'queries.new', 'query.edit',
   'query.rename', 'query.trash', 'query.saveAs', 'query.columns', 'views.new', 'views.menu', 'views.remove', 'views.edit',
-  'views.moveLeft', 'views.moveRight', 'board.*', 'sort.*', 'columns.*', 'typePage.*', 'type.*', 'task.*',
+  'views.moveLeft', 'views.moveRight', 'board.*', 'sort.*', 'columns.*', 'typePage.*', 'task.*',
   'tasks.schedule', 'tasks.kanban', 'tasks.search', 'types.restoreDefaultViews', 'note.changeType', 'note.editProperties',
   'media.add', 'trash.*', 'goto.trash', 'goto.brokenLinks', 'goto.duplicateTitles',
   'goto.settings/shortcuts', 'goto.settings/menu-bar', 'goto.settings/trash-history', 'goto.settings/previews',
   'settings.backups', 'job.*', 'capture.*', 'import.open', 'inbox.*', 'duplicates.merge', 'vault.open',
-  'vault.addStarterTypes', 'vault.convertMarkdown', 'app.about', 'nav.newTab', 'edit.copyBlockLink', 'typeSettings.*', 'panel.editRecurrence',
+  'vault.addStarterTypes', 'vault.convertMarkdown', 'app.about', 'nav.newTab', 'edit.copyBlockLink', 'panel.editRecurrence',
   'settings.font', 'settings.fontSize', 'settings.accentColor', 'settings.changeShortcut',
-  // Slice OC's card command that opens type settings, a route the phone doesn't offer (D-2480).
-  'card.edit',
   // Slice MM3: no folds on the phone (D-2622, D-2655).
   'mindmap.toggleFold', 'mindmap.addChild',
 ];
@@ -57,6 +56,8 @@ export function phoneHidden(id: string): boolean {
   if (id === 'related.toggleLinked') return false;
   // D-3607: the table actions are listed while the sheet shows them (`pageCommandIds`), not from the desktop's list.
   if (id.startsWith('table.')) return true;
+  // D-3615 (android-types §3): a type page has no `New <Type>` button on the phone; the bar's New has the type button.
+  if (id === 'type.newObject') return true;
   if (PHONE_EDIT.some((e) => id === e || id.startsWith(`${e}:`))) return false;
   if (PHONE_VIEW_HIDDEN.some((h) => id.startsWith(h))) return true;
   return PHONE_HIDDEN_COMMANDS.some((h) => (h.endsWith('*') ? id.startsWith(h.slice(0, -1)) : id === h));
@@ -118,6 +119,7 @@ function own(ctx: ShellContext): Command[] {
     ] : []),
     { id: 'vault.switch', title: 'cmd.switchVault', section: 'vault', needsVault: true, run: p('vault.switch') },
     { id: 'app.logoMenu', title: 'cmd.logoMenu', section: 'app', needsVault: false, run: p('app.logoMenu') },
+    { id: 'app.themeMenu', title: 'theme.button', section: 'app', needsVault: false, run: p('app.themeMenu') },
     { id: 'android.openSettings', title: 'cmd.android.openSettings', section: 'app', needsVault: false, run: p('android.openSettings') },
     // The read view's Map / List switch: the desktop's commands act on the editor (PHONE_REPLACES).
     { id: 'mindmap.showMap', title: 'cmd.mindmap.showMap', section: 'view', needsVault: true, run: p('mindmap.showMap') },
@@ -156,6 +158,7 @@ function own(ctx: ShellContext): Command[] {
     'phone.conflict.confirm': 'conflicts.move', 'phone.conflict.cancel': 'conflicts.cancel', 'phone.conflictMerge.done': 'conflicts.done',
     'phone.conflictMerge.cancel': 'conflicts.cancel', 'phone.notice.undo': 'save.undo',
     'attachment.download:': 'cmd.attachment.download', 'phone.conflict.keepFile:': 'cmd.conflict.keepFile', 'phone.conflict.trashFile:': 'cmd.conflict.trashFile',
+    'vault.remove': 'vault.removeTip', 'vault.undoRemove': 'vault.undoRemove', // D-3609
     'sync.confirm': 'cmd.sync.confirm', 'sync.cancel': 'cmd.sync.cancel',
     'read.fold:': 'cmd.phone.fold', 'read.openEmbed:': 'cmd.phone.openEmbed', 'board.openCard:': 'cmd.phone.openCard', 'board.openSource:': 'cmd.phone.openSource', 'views.tab:': 'cmd.phone.viewTab', 'board.toggleLane': 'cmd.phone.foldLane',
     'phone.links.group:': 'cmd.phone.foldGroup',

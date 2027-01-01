@@ -3,6 +3,7 @@
 import type { InterruptedDto } from '../ipc/types';
 import { errorKind, ipc } from '../ipc/client';
 import { t } from '../i18n/catalog';
+import { isPhone } from '../phone/layout';
 
 export function InterruptedJobs({ jobs, onDone }: { jobs: InterruptedDto[]; onDone: (jobId: number) => void }) {
   const stem = (path: string) => path.split('/').pop()!.replace(/\.md$/i, '');
@@ -16,6 +17,8 @@ export function InterruptedJobs({ jobs, onDone }: { jobs: InterruptedDto[]; onDo
         ? t('job.interrupted.import', { space: i.title ?? '', done: i.done, total: i.total }) // slice I2 (§6.4): `Undo` only
         : i.kind === 'type-move'
         ? t('job.interrupted.typeMove', { title: i.title ?? stem(i.from), done: i.done, total: i.total })
+        : i.kind !== 'rename' && isPhone() // D-3615: the phone's other jobs are type jobs' Undo and Redo
+        ? t('job.interrupted.typeUndo', { done: i.done, total: i.total })
         : t('job.interrupted', { old: stem(i.from), done: i.done, total: i.total })}</span>
       {i.kind !== 'import' && <button type="button" onClick={() => resolve(i, 'finish')}>{t('job.finish')}</button>}
       <button type="button" onClick={() => resolve(i, 'undo')}>{t('job.undo')}</button>

@@ -68,12 +68,12 @@ Tegg keeps everything in a folder you choose (a *vault*), as standard Markdown f
 ### Mac app
 - **A native macOS app** (Tauri 2, Apple Silicon, macOS 14+), with a menu bar icon, global shortcuts and two-finger swipe for back and forward.
 - **Keyboard first.** Every action is in the command palette (⌘K), and shortcuts are listed under `Keyboard shortcuts`.
-- **Light and dark themes**, or follow the system. Normal or wide page width, and a focus mode.
+- **Four themes:** Light, Cream, Anthracite and Dark, or follow the system with the light and the dark one you pick. Normal or wide page width, and a focus mode.
 - **Several vaults**, with a vault switcher and recent vaults.
 - **Sync with what you already use.** Tegg has no sync of its own on the Mac: keep the vault in a folder that iCloud Drive, Google Drive or Dropbox syncs.
 
 ### Android
-- **The same vault on the phone.** An Android app built from the same code reads and edits the same Markdown files: notes, tasks, daily notes, backlinks, search and the graph, in a phone layout with a bottom bar. Views can be sorted there; their columns, grouping and filters are set on the Mac. In a vault with the built-in Google Drive sync, notes can be renamed there too, and links follow.
+- **The same vault on the phone.** An Android app built from the same code reads and edits the same Markdown files: notes, tasks, daily notes, backlinks, search and the graph, in a phone layout with a bottom bar. Views can be sorted there; their columns, grouping and filters are set on the Mac. Types can be created and edited there. In a vault with the built-in Google Drive sync, notes can be renamed there too, and links follow.
 - **Share to Tegg.** Share a picture, a PDF, a link or text from another app, or choose Tegg in the menu for selected text. A sheet opens, and `Save` adds it to your vault.
 - **Built-in Google Drive sync.** Pick a vault folder in My Drive or under Drive's `Computers`, and Tegg keeps a copy in the app's own storage in sync, also in the background. It talks only to Google's API, nothing else. Or open a folder that another sync app keeps up to date.
 

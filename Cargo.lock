@@ -1162,6 +1162,7 @@ dependencies = [
  "sha2",
  "tegg-core",
  "tegg-format",
+ "tegg-schema",
  "tegg-sync",
  "tegg-vault",
  "tempfile",

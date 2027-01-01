@@ -1,5 +1,6 @@
 // The command registry (FR-UX-03, docs/contracts/ms3-shell.md §3.3, §10). Every action of the frame is a command;
 // controls reference theirs with `data-command`, and one key handler runs them by shortcut.
+import { DARK_THEMES, LIGHT_THEMES, THEME_CHOICES, type ThemeChoice, type ThemePair } from '../theme/apply';
 import type { TableAction } from '@tegg/editor';
 import { runMapCommand } from '../mindmap/active';
 import { ANDROID_HIDDEN_COMMANDS } from '../ipc/android';
@@ -16,7 +17,7 @@ import { DISABLED_CONTROLS, ROUTES, SHORTCUTS, type Due } from './registry';
 import type { Route } from './routes';
 import { typeEntries } from './types';
 
-export type ThemeChoice = 'system' | 'light' | 'dark';
+export type { ThemeChoice } from '../theme/apply';
 
 export type ShellActions = {
   go: (r: Route) => void;
@@ -35,11 +36,15 @@ export type ShellActions = {
   openChooser: (form: boolean) => void;
   /** D-219: open the n-th recent vault (1-based); nothing for the open, a missing or an absent entry. */
   openRecent: (n: number) => void;
+  /** D-3609: the vault menu opens with the vaults not found removed. */
+  removeMissingVaults: () => void;
   /** D-219: the folder picker, then open that folder as the vault. */
   openFolder: () => void;
   /** D-220: the standard About panel. */
   about: () => void;
   setTheme: (t: ThemeChoice) => void;
+  /** D-3611: one of the two themes `system` switches between. */
+  setThemePair: (p: Partial<ThemePair>) => void;
   /** Runs an R8 editor action on the note route's editor; a no-op elsewhere (editor.md R8). */
   edit?: (action: EditAction) => void;
   /** 5A-2 (FR-CNV-01 AC-5): why `Turn into object` can't run on the note now (read view, read-only, a nested editor,
@@ -257,12 +262,13 @@ export function commands(ctx: ShellContext): Command[] {
     { id: 'vault.create', title: 'cmd.createVault', section: 'vault', needsVault: false, run: (c) => a(c)?.openChooser(true) },
     { id: 'vault.openFolder', title: 'cmd.openFolderAsVault', section: 'vault', needsVault: true, run: (c) => a(c)?.openFolder() },
     ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n): Command => ({ id: `vault.recent.${n}`, title: `cmd.openRecentVault${n}`, section: 'vault', shortcut: shortcutOf(`vault.recent.${n}`), needsVault: true, run: (c) => a(c)?.openRecent(n) })),
+    { id: 'vault.removeMissing', title: 'cmd.removeMissingVaults', section: 'vault', needsVault: true, run: (c) => a(c)?.removeMissingVaults() },
     { id: 'app.about', title: 'cmd.about', section: 'app', needsVault: false, run: (c) => a(c)?.about() },
     // Slice I2 (R154, D-1531, D-137): `File › Import…`, also with no vault open.
     { id: 'import.open', title: 'cmd.import', section: 'file', needsVault: false, run: (c) => a(c)?.openImport?.() },
-    { id: 'theme.system', title: 'cmd.theme.system', section: 'app', needsVault: false, run: (c) => a(c)?.setTheme('system') },
-    { id: 'theme.light', title: 'cmd.theme.light', section: 'app', needsVault: false, run: (c) => a(c)?.setTheme('light') },
-    { id: 'theme.dark', title: 'cmd.theme.dark', section: 'app', needsVault: false, run: (c) => a(c)?.setTheme('dark') },
+    ...THEME_CHOICES.map((x): Command => ({ id: `theme.${x}`, title: `cmd.theme.${x}`, section: 'app', needsVault: false, run: (c) => a(c)?.setTheme(x) })),
+    ...LIGHT_THEMES.map((x): Command => ({ id: `theme.whenLight.${x}`, title: `cmd.theme.whenLight.${x}`, section: 'app', needsVault: false, run: (c) => a(c)?.setThemePair({ light: x }) })),
+    ...DARK_THEMES.map((x): Command => ({ id: `theme.whenDark.${x}`, title: `cmd.theme.whenDark.${x}`, section: 'app', needsVault: false, run: (c) => a(c)?.setThemePair({ dark: x }) })),
   );
   // Slice PW (page-width.md FR-UX-03 AC-17, AP-756): on note routes only, no shortcut.
   if (ctx.route?.id === 'note/<path>' || ctx.route?.id === 'daily/YYYY-MM-DD' || ctx.route?.id === 'new/<type>') {

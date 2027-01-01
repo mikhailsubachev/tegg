@@ -210,7 +210,8 @@ test('fr_nav_04_ac16_menu_is_a_page', async ({ browser }) => {
   assert.equal(await countOf(page, 'queries.go'), 9, 'Queries shows 9');
   assert.ok((await countOf(page, 'goto.inbox')) !== null, 'Inbox shows its count');
   assert.deepEqual((await m.locator('.sidebar-pinned [data-pinned-row]').allInnerTexts()).map(flat), ['Mapa výletu', 'Rozečtené'], 'Pinned: Mapa výletu, Rozečtené');
-  for (const cmd of ['goto.conflicts', 'object.new', 'goto.search', 'goto.trash', 'type.new']) assert.equal(await CMD(page, cmd).count(), 0, `no ${cmd}`);
+  for (const cmd of ['goto.conflicts', 'object.new', 'goto.search', 'goto.trash']) assert.equal(await CMD(page, cmd).count(), 0, `no ${cmd}`);
+  assert.equal(await CMD(page, 'type.new').count(), 1, 'New type is in the heading Types'); // AC-Test-Change: D-3615
   assert.doesNotMatch(await main(page).innerText(), /[⌘⇧⌥⌃]/, 'no shortcut hints');
   const rows = await m.locator('[data-command], [data-pinned-row]').evaluateAll((es) => es
     .filter((e) => e.getClientRects().length > 0 && !e.parentElement?.closest('[data-command], [data-pinned-row]') && !(e.closest('.sidebar-pinned') && e.hasAttribute('aria-expanded')))
@@ -249,7 +250,7 @@ test('fr_nav_04_ac16_menu_is_a_page', async ({ browser }) => {
   await scrollPage(p, { to: 100_000 });
   await sleep(150);
   const last = await menuPage(p).evaluate((n) => { const es = [...n.querySelectorAll('button, a, [role="button"], [role="link"]')].filter((e) => e.getClientRects().length > 0); const e = es[es.length - 1]; return { what: e.getAttribute('data-command') ?? e.closest('[data-command]')?.getAttribute('data-command') ?? null, bottom: e.getBoundingClientRect().bottom }; });
-  assert.equal(last.what, 'app.logoMenu', 'the version button is the last row');
+  assert.equal(last.what, 'goto.settings/vault', 'the version\'s row is the last one, `Vault settings` at its end (D-3611)');
   const nav = await rect(bottomBar(p));
   assert.ok(nav && last.bottom <= nav.top + 0.5, `the last row is fully above the bottom bar (${last.bottom}, ${nav?.top})`);
   const entries: [string, Locator, string][] = [

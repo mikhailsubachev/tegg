@@ -216,6 +216,8 @@ pub(crate) struct Inner {
     bulk_off: AtomicBool,
     /// docs/contracts/android-sync.md §27.1 (D-3601): with `bulk_off`, note renames run all the same.
     renames_on: AtomicBool,
+    /// D-3615: with `bulk_off`, the type jobs are allowed.
+    types_on: AtomicBool,
 }
 
 /// The job engine of one open vault. Owned by `tegg_core::Core` (`Core::jobs()`).
@@ -270,6 +272,7 @@ impl Jobs {
                 stop: AtomicBool::new(false),
                 bulk_off: AtomicBool::new(false),
                 renames_on: AtomicBool::new(false),
+                types_on: AtomicBool::new(false),
                 ui_ready: AtomicBool::new(false),
             }),
         }
@@ -314,6 +317,13 @@ impl Jobs {
     /// and finishing or undoing an interrupted one work as on the desktop. Every other op stays refused.
     pub fn allow_note_rename(&self) {
         self.inner.renames_on.store(true, Ordering::SeqCst);
+    }
+
+    /// docs/contracts/android-types.md §1 (D-3615): on an engine with bulk jobs off, the type jobs (value removal, review
+    /// switch, type delete, folder save of one type), their Undo and Redo work as on the desktop. Every other op stays
+    /// refused.
+    pub fn allow_type_jobs(&self) {
+        self.inner.types_on.store(true, Ordering::SeqCst);
     }
 
     /// D-819: a handle for the core's tidy scheduler; it never keeps the engine alive.
@@ -566,10 +576,14 @@ impl Jobs {
     ) -> Result<JobId, JobError> {
         if self.inner.bulk_off.load(Ordering::SeqCst) {
             // D-2025: no bulk job with bulk jobs off; D-3601: but an interrupted note rename where those are allowed, and
-            // an interrupted undo or redo: with bulk jobs off only a note rename's can have started.
-            let rename = self.inner.renames_on.load(Ordering::SeqCst)
-                && self.interrupted().iter().any(|i| i.job == job && matches!(i.kind.as_str(), "rename" | "undo" | "redo"));
-            if !rename {
+            // an interrupted undo or redo: with bulk jobs off only an allowed job's can have started (D-3615: a type job's).
+            let renames = self.inner.renames_on.load(Ordering::SeqCst);
+            let halves = renames || self.inner.types_on.load(Ordering::SeqCst);
+            let allowed = halves
+                && self.interrupted().iter().any(|i| {
+                    i.job == job && matches!((i.kind.as_str(), renames), ("rename", true) | ("undo" | "redo", _))
+                });
+            if !allowed {
                 return Err(JobError::Unsupported);
             }
         }
@@ -624,8 +638,21 @@ fn rename_allowed(inner: &Inner, op: &JobOp) -> bool {
         }
 }
 
+/// D-3615: a type job, or the Undo or Redo of one, where `allow_type_jobs` was called. Never the tidy job.
+fn type_job_allowed(inner: &Inner, op: &JobOp) -> bool {
+    inner.types_on.load(Ordering::SeqCst)
+        && match op {
+            JobOp::ValueRemove { .. } | JobOp::ReviewSwitch { .. } | JobOp::TypeDelete { .. } => true,
+            JobOp::FolderMove { r#type, .. } => r#type.is_some(),
+            JobOp::Undo { job } | JobOp::Redo { job } => lock(&inner.state).jobs.get(job).is_some_and(|j| {
+                matches!(j.kind, JobKind::ValueRemove | JobKind::ReviewSwitch | JobKind::TypeDelete | JobKind::FolderMove)
+            }),
+            _ => false,
+        }
+}
+
 fn enqueue_in(inner: &Arc<Inner>, op: JobOp, from_title: Option<String>) -> Result<JobId, JobError> {
-        if inner.bulk_off.load(Ordering::SeqCst) && !matches!(op, JobOp::TestBackup { .. }) && !rename_allowed(inner, &op) {
+        if inner.bulk_off.load(Ordering::SeqCst) && !matches!(op, JobOp::TestBackup { .. }) && !rename_allowed(inner, &op) && !type_job_allowed(inner, &op) {
             return Err(JobError::Unsupported);
         }
         let host = inner.host.clone().ok_or(JobError::NotImplemented)?;

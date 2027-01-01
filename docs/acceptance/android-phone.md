@@ -103,7 +103,7 @@ The layout is chosen by `layoutFor({ platform, width })`: `'phone'` for `android
 | `settings/sync`, `settings/sync/skipped`, `sync/setup` (AND-4, Android only; android-sync.md RA23, FR-VLT-01 AC-30; D-2784) | Settings › Sync, the not-synced list, the setup flow | `settings`' `Sync` row; the status line; the chooser and the permission screen |
 | `chooser` and the start screens | AND-1 (RA3…RA5) | start; `Open folder as vault…` |
 | `graph/<path>` (AND-5a) | the graph, android-graph.md RA28 | a note's Graph tab `Full screen` (android-note-tabs.md); `Center graph here` *(changed by AND-6, D-3063)* |
-| **Not offered:** `graph` (the empty graph page, removed by D-3061), `new/<type>`, `home`, `trash`, `type-settings/<key>`, `help/shortcuts`, `settings/shortcuts`, `settings/menu-bar`, `settings/trash-history`, `settings/previews`, `settings/backups` | land as an unknown route does (FR-UX-02's not-found rule); no control links to them | — |
+| **Not offered:** `graph` (the empty graph page, removed by D-3061), `new/<type>`, `home`, `trash`, `help/shortcuts`, `settings/shortcuts`, `settings/menu-bar`, `settings/trash-history`, `settings/previews`, `settings/backups` *(`type-settings/<key>` is offered since D-3615, android-types.md)* | land as an unknown route does (FR-UX-02's not-found rule); no control links to them | — |
 
 ### RA10. The drawer (FR-NAV-04; board N2; AP-2045, AP-2046)
 
@@ -111,9 +111,9 @@ Top to bottom:
 1. **Header:** the vault switcher `button` `Vault: <name>. Switch vault` (D-219's menu `Vaults`, FR-VLT-01 AC-29).
 2. **Entries:** `Inbox` (count), `Today`, `Tasks` (count), `Conflicts` (count, only while conflicts exist; from AND-4 it counts `phoneConflictRows`, the sync engine's rows first, then the index's pairs, android-sync.md FR-SYN-04 AC-17, D-2784).
 3. **`Pinned` section** (D-1429, D-1430), read-only (FR-HOM-02 AC-32).
-4. **`Types` section:** the desktop's Types list (FR-UX-02 AC-4 as changed by D-516), with counts and the same collation; no `New type`.
+4. **`Types` section:** the desktop's Types list (FR-UX-02 AC-4 as changed by D-516), with counts and the same collation; `New type` in its heading *(changed by D-3615, android-types.md FR-TYP-01 AC-50)*.
 5. **Entries:** `Tags`, `Queries` (count), `Settings`.
-6. **Bottom, always in view:** the version button `Tegg: About and Settings` (FR-UX-01 AC-8).
+6. **Bottom, always in view:** the version button `Tegg: About and Settings` (FR-UX-01 AC-8), and on its line `Theme` and `Vault settings` (D-3611, FR-UX-01 AC-16).
 
 Not in the drawer: `New object`, `Search` (both in the bottom bar), `Trash` (trash management is out, plan §8), pin, unpin, reorder and drag targets. Width: min(320, viewport width − 56) px, plus the left inset in front of it (a side cutout or bar in landscape, D-2468), from the left edge, over a scrim.
 
@@ -125,7 +125,7 @@ Not in the drawer: `New object`, `Search` (both in the bottom bar), `Trash` (tra
 | --- | --- |
 | Every page | the parts RA8 lists as absent |
 | Note | the editor (no `contenteditable`, no ProseMirror view), title and property editing, the review toggle, `Page width`, the object menu's items except `Properties` and `Show Markdown source` / `Show formatted note` (AP-2042), `Open in Preview`, `Reveal in Finder`, the Create offer |
-| Type page, `type/task` | `Type settings`, `New <Type>`, `Add view`, `View actions` and tab chevrons, `Filter <plural>…`, `Filter by tag`, the sort button (replaced by the view-only line) *(changed by [android-views.md](android-views.md); D-3384: replaced by the sort line, a button that opens the sort sheet, RA39)*, `Columns`, column resize separators, header sorting, `Lanes`, lane grips, `+` and `New <Type>` tiles, card `More actions`, card and lane drags, `Restore` / `Remove from <plural> page` in tab states. Task checkboxes are drawn `aria-disabled` with `phone.viewOnly` |
+| Type page, `type/task` | `New <Type>`, `Add view`, `View actions` and tab chevrons, `Filter <plural>…`, `Filter by tag`, the sort button (replaced by the view-only line) *(changed by [android-views.md](android-views.md); D-3384: replaced by the sort line, a button that opens the sort sheet, RA39)*, `Columns`, column resize separators, header sorting, `Lanes`, lane grips, `+` and `New <Type>` tiles, card `More actions`, card and lane drags, `Restore` / `Remove from <plural> page` in tab states. Task checkboxes are drawn `aria-disabled` with `phone.viewOnly` |
 | Query page, Queries page | `New query`, `Find a query…` and its sort (AP-2060), `Edit query`, `Save as query…`, row menus, rename, trash, pin, the sort button |
 | Query block in a note | `Edit query`, `Columns`, the sort button, column resize, `Save as query…` |
 | Inbox | the type filter, `Mark all reviewed`, `Triage actions`, the `Reviewed` checkboxes, selection, the key hint, `Quick Capture` (AP-2039) |
@@ -134,7 +134,7 @@ Not in the drawer: `New object`, `Search` (both in the bottom bar), `Trash` (tra
 | Daily note | the review toggle; the Tasks-due checkboxes are drawn `aria-disabled` |
 | Mindmap | `Mindmap layout`, `Edit node`, node clicks that switch to List |
 | Conflicts | every resolve action (AP-2046) |
-| Drawer | pin, unpin, reorder, drop targets, `New type`, `Trash` |
+| Drawer | pin, unpin, reorder, drop targets, `Trash` |
 | Graph (AND-5a) | android-graph.md RA28's absent parts: `Recenter`, the hint, `Show all`, the filter column, `Connections`, the preset editing items (`Save as new preset…`, `Update`, `Rename`, `Delete`, `Revert`), `Open full view`, the hover ring, `More actions` |
 
 ### RA12. Back and gestures (FR-NAV-03; AP-2036, AP-2040)
@@ -216,9 +216,9 @@ Proposals for the contract:
   - `Pinned` with `Mapa výletu`, `Rozečtené`;
   - `Types`, exactly the list the desktop sidebar shows for the same vault and locale (`cs` and `en`), compared in the same test;
   - `Tags`, `Queries` with `9`, `Settings`;
-  - the version button at the bottom.
+  - the version button at the bottom, with `Theme` and `Vault settings` on its line (D-3611).
 
-  There is no `Conflicts` entry (no conflicts), no `New object`, `Search`, `Trash` or `New type`. With the `conflicts/` fixture, `Conflicts` shows after `Tasks` with its count. The entry of the current route has `aria-current="page"`. *(L5p)* Test: `fr_nav_04_ac13_drawer_entries`
+  There is no `Conflicts` entry (no conflicts), no `New object`, `Search` or `Trash` *(`New type` is there since D-3615)*. With the `conflicts/` fixture, `Conflicts` shows after `Tasks` with its count. The entry of the current route has `aria-current="page"`. *(L5p)* Test: `fr_nav_04_ac13_drawer_entries`
 - **AC-14** *(retired by [android-menu.md](android-menu.md) FR-NAV-04 AC-16; D-3120…D-3131)* **How the drawer opens and closes.** `Menu` opens it from the left, width min(320, viewport − 56) px, over a scrim, and moves the focus to its first entry. While it is open, the rest of the page is `inert` and Tab cycles inside it.
   - It closes on: a tap on an entry (which navigates), a tap on the scrim, Esc, system Back (RA12) and `Menu` again. After a close without navigation the focus returns to `Menu`; after a navigation it is on the new page's heading (D-130).
   - It never opens by an edge swipe (AP-2040). Opening and closing add no history entry and write nothing.
@@ -276,7 +276,7 @@ Proposals for the contract:
 
 ### FR-UX-01 The phone's look (adds to AC-1…AC-7)
 
-- **AC-8** *(changed by [android-menu.md](android-menu.md); D-3120…D-3131)* **The version label in the drawer (FR-UX-01 AC-7 keeps holding).** The drawer's bottom row is the button `Tegg: About and Settings` with the build's label (`dev` on the test APK) as its only visible text. Activating it opens the menu with `Settings…` only (no `About Tegg`, AR-03 AC-11), which opens `settings`. *(L5p; LA through FR-UX-01 AC-7)* Test: `fr_ux_01_ac8_version_label_in_the_drawer`
+- **AC-8** *(changed by [android-menu.md](android-menu.md); D-3120…D-3131)* **The version label in the drawer (FR-UX-01 AC-7 keeps holding).** The drawer's bottom row starts with the button `Tegg: About and Settings` with the build's label (`dev` on the test APK) as its only visible text *(D-3611: `Theme` and `Vault settings` follow it on the same row, [themes.md](themes.md) FR-UX-01 AC-16)*. Activating it opens the menu with `Settings…` only (no `About Tegg`, AR-03 AC-11), which opens `settings`. *(L5p; LA through FR-UX-01 AC-7)* Test: `fr_ux_01_ac8_version_label_in_the_drawer`
 - **AC-9** [manual] **Design review on the owner's phone.** The owner compares every route of RA9, the drawer, the properties sheet and a full-screen map with the boards `Mobile` (N1…N9) and the `Mobile2` screens the owner accepts, in light and dark, with gesture and three-button navigation. Each deviation is recorded in `qa/manual/and-2.md` as an issue or as accepted. *(manual)*
 
 ### FR-VLT-01 The vault switcher on the phone (adds to AC-18…AC-28)
@@ -288,6 +288,14 @@ Proposals for the contract:
   - `Vault settings…`, which opens `settings/vault`.
 
   Choosing another vault closes the drawer and opens it as AC-15 does. The menu's items are at least 48 px high (FR-UX-04 AC-5). *(L5p)* Test: `fr_vlt_01_ac29_vault_switcher_in_the_drawer`
+- **AC-41** **Removing a vault from the list on the phone (D-3609).** Recent vaults: `Knihovna` (open), `Čtení`, `Smazaný` and `Starý` (both not found), all in phone folders. In the menu `Vaults`, from the Menu page and from `Switch vault…` on `settings/vault`:
+  - each vault but the open one always shows the button `Remove <name> from the list`, at least 48 × 48 px, that doesn't overlap the row's text; no shortcut is drawn over it;
+  - a tap on it behaves as app-shell.md AC-36 and AC-37: the vault goes without a question and isn't opened, the menu stays open, and the line with `Undo` (at least 48 px high) takes back the latest removal;
+  - `Remove 2 vaults not found` behaves as app-shell.md AC-38;
+  - a tap on the rest of a row still opens the vault, and a long press does nothing.
+
+  *(L5p)* Test: `fr_vlt_01_ac41_remove_from_the_list_on_the_phone`
+- **AC-42** **Removing on the chooser (D-3609).** On `Choose a vault`, each vault of `Recent vaults` but an open one has the same button; the rest of the row opens it. Removing `Čtení` takes its row away and shows the line with `Undo` in `Recent vaults`; when it was the only recent vault, the section stays with the line. `Undo` puts it back. `Čtení` stays listed under `Vaults on this phone`. *(L5p)* Test: `fr_vlt_01_ac42_remove_on_the_chooser`
 
 ### FR-HOM-04 The launch landing on the phone
 
@@ -523,7 +531,7 @@ Proposals for the contract:
 ### FR-SET-02 The theme on the phone (adds to AC-1…AC-10)
 
 - **AC-11** **Follows the system by default (plan §3.5).**
-  - Settings › Appearance has `Theme` with System, Light and Dark; System is selected on a fresh install.
+  - Settings › Appearance has `Theme` with System, Light, Cream, Anthracite and Dark *(changed by [themes.md](themes.md), D-3611)*; System is selected on a fresh install.
   - On the device, `cmd uimode night yes` turns the page dark within 1 s: the computed `--bg` equals the dark token's value. `night no` turns it light.
   - With Light chosen, `night yes` leaves it light, and the choice survives a cold start (stored in private storage).
 
@@ -666,7 +674,7 @@ The L5p tests are `app/webkit/phone_*.ac.test.ts`, run on WebKit and on Chromium
 | FR-UX-03 | AC-58, AC-59 (2) | AP-2041 |
 | AR-03 | AC-13, AC-14 (2) | D-2026; AP-2050 |
 | FR-UX-01 | AC-8, AC-9 [manual] (2) | D-1512 |
-| FR-VLT-01 | AC-29 (1) | D-219 |
+| FR-VLT-01 | AC-29, AC-41, AC-42 (3) | D-219; D-3609 |
 | FR-HOM-04 | AC-1 (1) | D-132, D-614; AP-2057 |
 | FR-HOM-02 | AC-32 (1) | D-2006; AP-2050 |
 | FR-INB-01 | AC-14…AC-16 (3) | D-781, D-834, D-2007; AP-2039 |

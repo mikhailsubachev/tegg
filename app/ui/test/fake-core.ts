@@ -28,7 +28,10 @@ import { fakeExportMain, type FakeExportOptions } from './fake-export';
 export type FakeVault = { name: string; files: Record<string, string>; bin?: Record<string, string> };
 export type UiStateDto = {
   version: 1;
-  theme: 'system' | 'light' | 'dark';
+  /** D-3611 (docs/contracts/themes.md §1): Cream and Anthracite, and the pair `System` switches between. */
+  theme: 'system' | 'light' | 'cream' | 'anthracite' | 'dark';
+  themeLight?: 'light' | 'cream';
+  themeDark?: 'dark' | 'anthracite';
   sidebarOpen: boolean;
   /** `outline` only to seed a tab stored before D-1675 (it shows Backlinks). */
   rightPanel: { open: boolean; tab: 'backlinks' | 'outline' | 'graph' | 'related'; width?: number };
@@ -246,7 +249,7 @@ export type JobReportDto = {
   keptType?: boolean;
 };
 /** ms3-shell §12.5 (D-219). */
-export type RecentVaultDto = { name: string; path: string; exists: boolean };
+export type RecentVaultDto = { name: string; path: string; exists: boolean; synced?: boolean };
 export type FakeOptions = {
   /** Slice SH (android-share §11): shares pending before the page loads (Android phone only). */
   shares?: FakeShare[];
@@ -284,6 +287,8 @@ export type FakeOptions = {
   /** The machine-local recent-vaults list `vault_recent` starts from (ms3-shell §12.5), most recent first; default: the
    *  open vault only. `vault_open` / `vault_create` record their vault first on success, NFC, no duplicates, at most 9. */
   recent?: RecentVaultDto[];
+  /** D-3609 (ms3-shell §12.6): forces `vault_recent_remove` to fail with this error and change nothing. */
+  recentRemoveError?: { kind: string; message: string };
   /** Code run at the start of `/src/main.tsx`, before the app renders (test catalogs, collation locale). */
   prelude?: string;
   // ---------------------------------------------------------------- 5B (ms5-capture §11.2)
@@ -634,6 +639,7 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     'link_resolve', 'open_external', // 3B: read-only / opens a URL outside the vault (ms3-shell §11.1)
     'index_tags', 'index_conflicts', // 3C: read-only (ms3-shell §13.2)
     'vault_recent', 'app_about', // D-219, D-220 (ms3-shell §12.5): read-only / shows the About panel
+    'vault_recent_remove', 'vault_recent_restore', // D-3609 (ms3-shell §12.6): the machine-local list only, no vault write
     'type_get', 'type_template', 'type_usage', 'type_misfits', 'index_type_rows', 'starter_plan', // 3D (ms3-shell §14.3): read-only
     'type_card_example', // slice OC (v1-cards §4.1): read-only
     'index_backlinks', 'index_broken_links', 'index_duplicate_titles', 'link_create_plan', 'backlinks', // 4A (ms4-links §4): read-only
@@ -668,7 +674,8 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     uiState: (opts.uiState ?? null) as UiStateDto | null,
     last: (opts.last ?? null) as { path: string; id: string | null } | null,
     path: (init.vault ? (opts.vaultPath ?? `/fake/${init.vault.name}`) : null) as string | null,
-    recent: [] as { name: string; path: string; exists: boolean }[],
+    recent: [] as RecentVaultDto[],
+    unlisted: {} as Record<string, RecentVaultDto>, // D-3609: removed entries by NFC path, for `vault_recent_restore`
     emit: (event: string, payload: unknown) => w.__TAURI_INTERNALS__.invoke('plugin:event|emit', { event, payload }),
     // 3C (ms3-shell §13.7): versions, invalid UTF-8 files, write control, conflicts.
     mtimes: {} as Record<string, number>,
@@ -1936,6 +1943,33 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
       return info();
     },
     vault_recent: () => state.recent.map((r) => ({ ...r })),
+    // D-3609 (ms3-shell §12.6): the whole call is refused for the open vault (`Open`) or a synced one (`Synced`); else the
+    // listed paths go and are returned with the places they had.
+    vault_recent_remove: (a) => {
+      if (opts.recentRemoveError) throw err(opts.recentRemoveError.kind, opts.recentRemoveError.message);
+      const paths = ((a.paths ?? []) as string[]).map((p) => String(p).normalize('NFC'));
+      const open = state.vault ? (state.path ?? `/fake/${state.vault.name}`).normalize('NFC') : null;
+      if (open !== null && paths.includes(open)) throw err('Open', `fake: ${open} is open`);
+      const hit = (r: RecentVaultDto) => paths.includes(r.path.normalize('NFC'));
+      const synced = state.recent.find((r) => hit(r) && r.synced);
+      if (synced) throw err('Synced', `fake: ${synced.path} is in Tegg's own storage`);
+      const out = state.recent.map((r, index) => ({ r, index })).filter((e) => hit(e.r));
+      for (const { r } of out) state.unlisted[r.path.normalize('NFC')] = r;
+      state.recent = state.recent.filter((r) => !hit(r));
+      return out.map(({ r, index }) => ({ path: r.path, index }));
+    },
+    // Back at their old places; one listed meanwhile keeps its newer place; never more than 9.
+    vault_recent_restore: (a) => {
+      const entries = [...((a.entries ?? []) as { path: string; index: number }[])].sort((x, y) => x.index - y.index);
+      const list = [...state.recent];
+      for (const e of entries) {
+        const p = String(e.path).normalize('NFC');
+        if (list.some((r) => r.path.normalize('NFC') === p)) continue;
+        list.splice(Math.min(e.index, list.length), 0, state.unlisted[p] ?? { name: p.split('/').pop() ?? p, path: e.path, exists: true });
+      }
+      state.recent = list.slice(0, 9);
+      return null;
+    },
     app_about: () => null,
     vault_pick_dir: () => (opts.pickDir === undefined ? null : opts.pickDir),
     vault_last: () => {
@@ -2421,8 +2455,8 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     ui_state_get: () => state.uiState ?? { version: 1, theme: 'system', sidebarOpen: true, rightPanel: { open: false, tab: 'backlinks' }, propertiesOpen: true },
     ui_state_set: (a) => {
       state.uiState = a.state;
-      // ms5-capture §4 (as the shell): the capture windows get the theme and the Date & time choice as `ui:state`.
-      state.sync({ kind: 'ui-state', payload: { theme: a.state?.theme, dateTime: a.state?.dateTime ?? null } });
+      // ms5-capture §4 (as the shell): the capture windows get the theme, its pair (D-3611) and the Date & time choice as `ui:state`.
+      state.sync({ kind: 'ui-state', payload: { theme: a.state?.theme, themeLight: a.state?.themeLight, themeDark: a.state?.themeDark, dateTime: a.state?.dateTime ?? null } });
       return null;
     },
     nav_opened: (a) => {

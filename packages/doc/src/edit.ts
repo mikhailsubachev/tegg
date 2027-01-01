@@ -62,6 +62,9 @@ const strongUnderscore: Handle = (node, _parent, state, info) => {
   return value
 }
 
+/** Inline source written as it is. Not `html`: a line break before one of those becomes a space (D-3610). */
+const verbatim: Handle = (node: { value: string }) => node.value
+
 /** A list item with its box. GFM's own handler leaves the box out after `1)` (bug_d67), so a numbered checklist with
  *  brackets couldn't be written. */
 const listItem: Handle = (node: ListItem, parent, state, info) => {
@@ -119,7 +122,7 @@ export function renderBlock(node: RootContent, originalRaw?: string): string {
       fence: '`',
       fences: true,
       listItemIndent: 'one',
-      handlers: { strongUnderscore, listItem } as Record<string, Handle>,
+      handlers: { strongUnderscore, listItem, verbatim } as Record<string, Handle>,
       join: [inItem, underMindmapTitle],
       extensions: [GFM, mathToMarkdown(), wikiLinkToMarkdown, tagToMarkdown, inlineToMarkdown],
     },

@@ -30,10 +30,10 @@ const h1 = (page: Page) => appBar(page).getByRole('heading', { level: 1 });
 const h1Is = async (page: Page, text: string, ms = 3000) => eventually(async () => flat(await h1(page).first().innerText().catch(() => '')), (t) => t === nfc(text), ms);
 const sortLine = (page: Page) => main(page).locator('p.phone-sort-line');
 const titleOf = (p: string) => nfc(p).split('/').pop()!.replace(/\.md$/, '');
-/** RA11's type-page controls, hidden on the phone. */
+/** RA11's type-page controls, hidden on the phone. AC-Test-Change: D-3615: `Type settings` is shown. */
 async function typeControlsHidden(page: Page, plural: string, how: string) {
   const gone: [string, Locator][] = [
-    ['Type settings', main(page).getByRole('button', { name: 'Type settings' })], [`New ${plural.replace(/s$/, '')}`, main(page).getByRole('button', { name: /^New \S+$/ })],
+    [`New ${plural.replace(/s$/, '')}`, main(page).getByRole('button', { name: /^New \S+$/ })],
     ['Add view', addView(page)], ['View actions', toolbarMenuButton(page).or(page.getByRole('button', { name: 'View actions' }))],
     [`Filter ${plural}…`, filterField(page, plural)], ['Filter by tag', tagFilterButton(page)], ['the sort button', main(page).locator('button[data-command="sort.open"]')],
     ['Columns', columnsButton(page)], ['column resize separators', main(page).locator('[role="separator"]')], ['Lanes', main(page).locator('[data-command="board.switchLanes"]')],

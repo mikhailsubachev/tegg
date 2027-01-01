@@ -24,6 +24,8 @@
 .settings-note { margin: 0; color: var(--muted); font-size: 12px; }
 .settings-row > .settings-note { grid-column: 2; margin-top: 4px; }
 .settings-row > .settings-control > .width-switch { margin: 0; }
+/* The five themes don't fit one line in a narrower window (AC-22, D-3611). */
+.settings-row > .settings-control > .segmented { flex-wrap: wrap; }
 /* Type settings: the last sections can scroll to the top of the pane (types.md FR-TYP-01 AC-22). */
 .type-settings-layout > .settings-content { padding-bottom: 60vh; }
 .type-settings-layout .ts-section { scroll-margin-top: 0; }
@@ -34,5 +36,4 @@
   .settings-row > .settings-control, .settings-row > .settings-note { grid-column: 1; }
   .settings-row > .settings-label { padding-top: 0; margin-bottom: 4px; }
   .settings-row > .settings-control > .settings-table { display: block; max-width: 100%; overflow-x: auto; }
-  .settings-row > .settings-control > .segmented { flex-wrap: wrap; }
 }
