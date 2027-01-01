@@ -38,13 +38,16 @@ const P4: &[&str] = &["vault_pick_dir", "media_pick"];
 const P5: &[&str] = &["vault_reveal", "media_reveal", "backup_reveal", "media_open", "open_external", "app_about", "app_quit"];
 // D-3601 (docs/contracts/android-sync.md §27.2): `note_rename`, `job_undo` and `job_redo` leave group J: the phone renames
 // notes in vaults with built-in sync, and the core refuses them elsewhere (AC-Test-Change, approved by the owner).
+// AC-Test-Change: D-3615 (docs/contracts/android-types.md §2, AR-03 AC-22): `type_create`, `type_patch`, `type_delete`,
+// `folder_move_preview`, `value_remove_start`, `review_switch_start` and `type_delete_start` leave group J: the phone
+// manages types (`TYPES` below), and the core refuses the jobs where not every note is there.
 const J: &[&str] = &[
-    "tag_rename", "tag_delete", "merge_start", "type_move_plan", "type_move", "folder_move_preview", "tidy_now", "value_remove_start",
-    "review_switch_start", // ms4-jobs §15.5 (FR-TYP-12 AC-10, D-3340): a bulk job
-    "type_delete_start", "inbox_bulk", "starter_add", "backup_restore", "type_create", "type_patch", "type_delete",
+    "tag_rename", "tag_delete", "merge_start", "type_move_plan", "type_move", "tidy_now", "inbox_bulk", "starter_add", "backup_restore",
     // Slice SM-3: the conversion runs on the Mac only (FR-FMT-14 AC-29, AC-30).
     "convert_check", "convert_dismiss", "vault_convert",
 ];
+/// AR-03 AC-22 (D-3615): the type commands the phone gains.
+const TYPES: &[&str] = &["type_create", "type_patch", "type_delete", "folder_move_preview", "value_remove_start", "review_switch_start", "type_delete_start"];
 const V: &[&str] = &["query_apply", "query_revert", "query_create", "query_duplicate", "query_rename", "query_trash", "query_restore", "task_views_restore"];
 // Slice AND-3 (docs/contracts/android-edit.md §2.1, §20; AP-2079 → D-2514): group O loses `trash_restore` (the phone's
 // Undo of Move to trash; AC-Test-Change, approved by the owner with the contract, D-2541).
@@ -330,4 +333,54 @@ fn ar_03_ac19_related_on_android_and_no_last_note() {
             assert!(!cap.permissions.contains(&perm(c)), "{} grants no {c}", cap.file);
         }
     }
+}
+
+// ------------------------------------------------------------------------------------------------ AR-03 AC-22
+// D-3615 (docs/acceptance/android-types.md AR-03 AC-22; contract android-types.md §2): the seven type commands are in
+// commands::ANDROID, the Android handler and the Android main capability, and stay on the desktop; the rest of RA2's
+// groups J and V is in none of the three. The client's half ("aren't refused") is app/test/android_types.ac.test.ts.
+#[test]
+fn ar_03_ac22_type_commands_on_android() {
+    let lib = std::fs::read_to_string(manifest_dir().join("src/lib.rs")).unwrap_or_default();
+    let hs = handlers(&lib);
+    let mobile: Vec<_> = hs.iter().filter(|(_, n)| n.iter().any(|c| c == "vault_start")).collect();
+    assert_eq!(mobile.len(), 1, "one Android generate_handler!");
+    let handler = &mobile[0].1;
+    let caps = capabilities(&manifest_dir().join("capabilities"));
+    let main: Vec<&Cap> = caps.iter().filter(|c| applies_to(c, "android") && c.windows.iter().any(|w| w == "main")).collect();
+    assert_eq!(main.len(), 1, "one Android main capability");
+    for c in TYPES {
+        assert!(ANDROID.contains(c), "{c} is in commands::ANDROID (D-3615)");
+        assert!(handler.iter().any(|n| n == c), "the Android handler names {c}");
+        assert!(main[0].permissions.contains(&perm(c)), "the Android capability allows {c}");
+        assert!(DESKTOP.contains(c), "{c} stays a desktop command");
+        assert!(!ANDROID_ONLY.contains(c), "{c} is not Android-only");
+    }
+    for c in J.iter().chain(V) {
+        assert!(!ANDROID.contains(c), "{c} stays off commands::ANDROID");
+        assert!(!handler.iter().any(|n| n == c), "the Android handler doesn't name {c}");
+        for cap in caps.iter().filter(|cap| applies_to(cap, "android")) {
+            assert!(!cap.permissions.contains(&perm(c)), "{} doesn't allow {c} on Android", cap.file);
+        }
+    }
+}
+
+/// AR-03 AC-23 (D-3615): each of the five commands asks `every_note_here` before it calls the core; `type_patch` only for
+/// the operations that need every note.
+#[test]
+fn ar_03_ac23_the_shell_checks_first() {
+    let src = |f: &str| std::fs::read_to_string(manifest_dir().join("src").join(f)).unwrap_or_default();
+    let sources = [src("lib.rs"), src("shell4e.rs")].concat();
+    let body = |name: &str| -> String {
+        let at = sources.find(&format!("fn {name}(")).unwrap_or_else(|| panic!("fn {name}"));
+        let rest = &sources[at..];
+        rest[..rest.find("\n}").expect("its end")].to_string()
+    };
+    for (command, call) in [("type_delete", ".type_delete("), ("value_remove_start", "JobOp::ValueRemove"), ("review_switch_start", "JobOp::ReviewSwitch"), ("type_delete_start", "JobOp::TypeDelete"), ("type_patch", ".type_patch(")] {
+        let b = body(command);
+        let check = b.find("every_note_here(&app)?").unwrap_or_else(|| panic!("{command} asks every_note_here"));
+        let run = b.find(call).unwrap_or_else(|| panic!("{command} calls the core ({call}):\n{b}"));
+        assert!(check < run, "{command} checks before it writes");
+    }
+    assert!(body("type_patch").contains("needs_every_note"), "type_patch checks only what needs every note");
 }

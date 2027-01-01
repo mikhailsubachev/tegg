@@ -37,7 +37,7 @@ Found while writing these criteria. Each one blocks a later step, not the approv
 Reference tables RA14…RA19 continue AND-2's RA8…RA13.
 
 **Out of scope.**
-- **Still not on the phone (D-2007, D-2006, plan §8):** title rename (except in a vault with built-in sync, D-3601), type change and `Convert to` (both move the file, D-834), tag rename, delete and merge, schema and type settings, the tidy job, editing views and queries, the Trash page (restore list, empty), version history, capture, import, mindmap editing, previews, the outline rail, the tablet layout. (The graph came with AND-5a; Related notes, Backlinks and the Outline as note tabs with AND-6, android-note-tabs.md, D-3040, D-3042.)
+- **Still not on the phone (D-2007, D-2006, plan §8):** title rename (except in a vault with built-in sync, D-3601), type change and `Convert to` (both move the file, D-834), tag rename, delete and merge, the tidy job, editing views and queries, the Trash page (restore list, empty), version history, capture, import, mindmap editing, previews, the outline rail, the tablet layout. (Type settings came with D-3615, android-types.md; the graph with AND-5a; Related notes, Backlinks and the Outline as note tabs with AND-6, android-note-tabs.md, D-3040, D-3042.)
 - **Not in AND-3 (proposed):** block handles, drag and the block menu (AP-2070), block → object conversion (FR-CNV, AP-2069), adding images or PDFs (AP-2083), `Mark all reviewed` and every bulk action (`inbox_bulk` is in RA2's group J), recurrence (v1.0, D-381).
 - **AND-4:** built-in Drive sync.
 - **Phone performance targets** (D-2010): AND-3 reports numbers and bounds defects only (AP-2085).

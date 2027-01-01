@@ -32,7 +32,8 @@ const RA2: Record<string, string[]> = {
   // Slice SM-3 (standard-markdown-writing §6): the vault conversion is the Mac's, so its three commands join group J.
   // D-3601 (android-sync §27.2): `note_rename`, `job_undo` and `job_redo` are the phone's now, in vaults with built-in
   // sync; the core refuses them elsewhere (AC-Test-Change, approved by the owner).
-  J: ['convert_check', 'convert_dismiss', 'vault_convert', 'tag_rename', 'tag_delete', 'merge_start', 'type_move_plan', 'type_move', 'folder_move_preview', 'tidy_now', 'value_remove_start', 'review_switch_start', 'type_delete_start', 'inbox_bulk', 'starter_add', 'backup_restore', 'type_create', 'type_patch', 'type_delete'],
+  // AC-Test-Change: D-3615: the seven type commands are the phone's now (android-types.md AR-03 AC-22).
+  J: ['convert_check', 'convert_dismiss', 'vault_convert', 'tag_rename', 'tag_delete', 'merge_start', 'type_move_plan', 'type_move', 'tidy_now', 'inbox_bulk', 'starter_add', 'backup_restore'],
   V: ['query_apply', 'query_revert', 'query_create', 'query_duplicate', 'query_rename', 'query_trash', 'query_restore', 'task_views_restore'],
   // Slice AND-3 (docs/contracts/android-edit.md §2.1, §20; D-2514): group O loses trash_restore (AC-Test-Change,
   // approved by the owner with the contract, D-2541).

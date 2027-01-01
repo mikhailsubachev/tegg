@@ -116,16 +116,15 @@ const HIDDEN_TABLE = [
   'editor.insertQuery', 'mindmap.layoutRight', 'mindmap.layoutSpider', 'preview.*', 'link.edit', 'link.remove', 'outline.*', 'panel.*', 'related.toggleLinked', 'graph.*',
   'sidebar.pinned.moveUp', 'sidebar.pinned.moveDown', 'tags.new', 'tag.*', 'queries.new', 'query.edit', 'query.rename', 'query.trash',
   'query.saveAs', 'query.columns', 'views.new', 'views.menu', 'views.remove', 'views.edit', 'views.moveLeft', 'views.moveRight', 'board.*', 'sort.*', 'columns.*',
-  'typePage.*', 'type.*', 'task.*', 'tasks.schedule', 'tasks.kanban', 'tasks.search', 'types.restoreDefaultViews',
+  // AC-Test-Change: D-3615: `type.*`, `typeSettings.*` and `card.edit` leave the list (docs/contracts/android-types.md §3).
+  'typePage.*', 'task.*', 'tasks.schedule', 'tasks.kanban', 'tasks.search', 'types.restoreDefaultViews',
   // Slice AND-3 (docs/contracts/android-edit.md §13.2, §20): note.markReviewed, note.markUnreviewed, daily.markReviewed,
   // daily.markUnreviewed, object.trash, sidebar.pin and sidebar.unpin leave the list (AC-Test-Change, approved by the owner
   // with the contract, D-2541).
   'note.changeType', 'note.editProperties', 'media.add', 'trash.*', 'goto.trash', 'goto.brokenLinks',
   'goto.duplicateTitles', 'goto.settings/shortcuts', 'goto.settings/menu-bar', 'goto.settings/trash-history', 'goto.settings/previews', 'settings.backups', 'job.*',
-  'capture.*', 'import.open', 'inbox.*', 'duplicates.merge', 'vault.open', 'vault.addStarterTypes', 'vault.convertMarkdown', 'app.about', 'nav.newTab', 'edit.copyBlockLink', 'typeSettings.*',
+  'capture.*', 'import.open', 'inbox.*', 'duplicates.merge', 'vault.open', 'vault.addStarterTypes', 'vault.convertMarkdown', 'app.about', 'nav.newTab', 'edit.copyBlockLink',
   'panel.editRecurrence', 'settings.font', 'settings.fontSize', 'settings.accentColor', 'settings.changeShortcut',
-  // D-2480: slice OC's card.edit opens type settings, which the phone doesn't offer.
-  'card.edit',
   // D-2655: slice MM3's map commands; the phone has no folds (D-2622).
   'mindmap.toggleFold', 'mindmap.addChild',
 ];
@@ -145,7 +144,8 @@ const FRAME_TABLE = [
 // Slice AND-3 (docs/contracts/android-edit.md §13.1, §20): `new/<type>` is offered (AC-Test-Change, D-2541).
 // Slice AND-5a (docs/contracts/android-graph.md §3, §18): `graph/<path>` is offered (AC-Test-Change, approved by the owner).
 // Slice AND-6 (android-note-tabs.md §7, AP-2451): `graph` (no path) is not offered (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
-const NOT_OFFERED_TABLE = ['home', 'trash', 'type-settings/<type>', 'help/shortcuts', 'settings/shortcuts', 'settings/menu-bar', 'settings/trash-history', 'settings/previews', 'settings/backups', 'broken-links', 'duplicate-titles'];
+// AC-Test-Change: D-3615: `type-settings/<type>` is offered (docs/contracts/android-types.md §3).
+const NOT_OFFERED_TABLE = ['home', 'trash', 'help/shortcuts', 'settings/shortcuts', 'settings/menu-bar', 'settings/trash-history', 'settings/previews', 'settings/backups', 'broken-links', 'duplicate-titles'];
 // Slice VG (D-3351, D-3373): `graph` is the vault graph, offered on the phone too.
 /** RA2's excluded commands (android-shell.md RA2, as AND-1's android_platform test). */
 const RA2 = [
@@ -156,7 +156,8 @@ const RA2 = [
   'hotkeys', 'hotkeys_retry', 'shell_settings', 'shell_settings_set', 'import_pick_source', 'import_scan', 'import_cancel', 'import_where', 'import_check_target', 'import_plan', 'import_start', 'import_status', 'import_discard', 'import_transform_result',
   'vault_pick_dir', 'media_pick', 'vault_reveal', 'media_reveal', 'backup_reveal', 'media_open', 'open_external', 'app_about', 'app_quit',
   // D-3601 (android-sync §27.2): note_rename, job_undo and job_redo are the phone's now (AC-Test-Change, approved by the owner).
-  'tag_rename', 'tag_delete', 'merge_start', 'type_move_plan', 'type_move', 'folder_move_preview', 'tidy_now', 'value_remove_start', 'review_switch_start', 'type_delete_start', 'inbox_bulk', 'starter_add', 'backup_restore', 'type_create', 'type_patch', 'type_delete',
+  // AC-Test-Change: D-3615: the seven type commands are the phone's now (android-types.md AR-03 AC-22).
+  'tag_rename', 'tag_delete', 'merge_start', 'type_move_plan', 'type_move', 'tidy_now', 'inbox_bulk', 'starter_add', 'backup_restore',
   'query_apply', 'query_revert', 'query_create', 'query_duplicate', 'query_rename', 'query_trash', 'query_restore', 'task_views_restore',
   // Slice AND-3 (D-2514): group O loses trash_restore (AC-Test-Change, D-2541). Slice AND-5a (android-graph §2.1, §18):
   // and graph_neighbourhood, graph_presets_get (AC-Test-Change, approved by the owner).
@@ -182,6 +183,7 @@ const RA9: Record<string, unknown>[] = [
   // The Menu page (docs/contracts/android-menu.md §1; D-3121) (AC-Test-Change: the phone's drawer becomes the Menu page, Back retraces tabs, Search follows board N7 (D-3120…D-3131); approved-by: owner).
   { id: 'menu' },
   { id: 'inbox' }, { id: 'today' }, { id: 'daily/YYYY-MM-DD', param: '2026-11-19', date: '2026-11-19', path: null }, { id: 'type/<type>', param: 'book' },
+  { id: 'type-settings/<type>', param: 'book' }, // AC-Test-Change: D-3615
   { id: 'type/<type>', param: 'task' }, { id: 'queries' }, { id: 'query/<name>', param: 'Rozečtené' }, { id: 'tags' }, { id: 'tag/<key>', param: 'čtení', key: 'čtení' },
   { id: 'search' }, { id: 'note/<path>', param: 'Pages/Mapa výletu.md', path: 'Pages/Mapa výletu.md', type: 'page' }, { id: 'conflicts' }, { id: 'settings' },
   { id: 'settings/appearance' }, { id: 'settings/date-time' }, { id: 'settings/vault' }, { id: 'settings/storage' },

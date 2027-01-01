@@ -272,7 +272,7 @@ push came before the page loaded). On `macos` none of this runs.
 (name `phone.settings.storage`). On the phone `parseRoute` accepts them (it reads `ROUTES` plus `PHONE_ROUTES`);
 `ROUTES`, `__TEGG_TEST__.routes()` and every desktop result are unchanged.
 
-`PHONE_NOT_OFFERED`: `new/<type>`, `home`, `graph/<path>`, `trash`, `type-settings/<type>`, `help/shortcuts`,
+`PHONE_NOT_OFFERED`: `new/<type>`, `home`, `graph/<path>`, `trash`, `help/shortcuts` (`type-settings/<type>` until D-3615, android-types §3),
 `settings/shortcuts`, `settings/menu-bar`, `settings/trash-history`, `settings/previews`, `settings/backups`,
 `broken-links`, `duplicate-titles` (CP-9). `phoneRouteOffered(id)` is false for them. Navigating to one (a stored last
 route, `TEGG_ROUTE`, a `go`) lands as an unknown route does (FR-UX-02's not-found rule); no phone control links to one.

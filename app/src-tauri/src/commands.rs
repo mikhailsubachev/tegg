@@ -34,20 +34,21 @@ pub const DESKTOP: &[&str] = &[
 /// schema, D-2007), V (views and queries, D-2006) and O (not in this version; `trash_restore` left O in AND-3, D-2514,
 /// `index_related` in AND-6, D-3040), then `ANDROID_ONLY`. `capture_context`, `capture_create` and `capture_links` left P1
 /// in SH: the share sheet calls them (android-share §5.1). `note_rename`, `job_undo` and `job_redo` left J with D-3601: the
-/// core refuses them in a vault without built-in sync (android-sync §27).
+/// core refuses them in a vault without built-in sync (android-sync §27). The type commands left J with D-3615 (android-types §2).
 pub const ANDROID: &[&str] = &[
     "vault_current", "vault_open", "index_search", "index_switcher", "note_read", "note_create", "perf_mark",
     "vault_create", "vault_last", "vault_recent", "vault_recent_remove", "vault_recent_restore", "vault_types", "index_type_counts", "index_list", "nav_opened",
     "nav_swipe_scroll", "ui_state_get", "ui_state_set", "link_resolve", "embed_load", "index_path_by_id",
     "note_write", "note_create_exact", "note_trash", "note_discard", "index_tags", "index_conflicts", "type_get",
-    "type_template", "type_usage", "index_type_rows", "starter_plan", "index_backlinks", "index_broken_links",
+    "type_create", "type_patch", "type_delete", "type_template", "type_usage", "index_type_rows", "starter_plan", "index_backlinks", "index_broken_links",
     "index_duplicate_titles", "link_create_plan", "link_create", "daily_view", "daily_dates", "daily_draft",
     "daily_create", "daily_context", "daily_backlinks", "note_rename", "job_cancel", "job_confirm", "job_report", "job_retry",
     "job_undo", "job_redo", "job_transform_result", "job_interrupted", "job_resolve_interrupted", "backups_list", "editor_open",
     "editor_close", "task_list", "daily_tasks", "capture_context", "capture_create", "capture_links",
     "vault_settings", "vault_settings_patch", "inbox_list",
     "inbox_count", "index_versions", "trash_list", "object_trash", "trash_restore", "media_add", "media_add_paths", "tag_objects",
-    "index_tagged_objects", "tag_usage", "tag_new_path", "jobs_ready", "review_backfill_start", "job_plan", "graph_neighbourhood", "graph_vault", "pins_get", "pins_apply",
+    "index_tagged_objects", "tag_usage", "tag_new_path", "folder_move_preview", "jobs_ready",
+    "value_remove_start", "review_switch_start", "review_backfill_start", "type_delete_start", "job_plan", "graph_neighbourhood", "graph_vault", "pins_get", "pins_apply",
     "index_related", "type_card_example", "queries_list", "query_get", "query_run", "query_usages", "query_view_usages", "vault_start", "vault_find",
     "storage_access", "storage_access_settings", "android_open_url", "android_window", "android_recovery_put",
     "android_recovery_get", "android_recovery_drop", "android_ime",

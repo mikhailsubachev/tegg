@@ -10,16 +10,20 @@ import { ipc } from '../ipc/client';
 import type { TypeDto } from '../ipc/types';
 import { FieldError, useErrorId } from './controls/common';
 import { typeErrorMessage } from './util';
+import { Sheet } from '../phone/Sheet';
 
 export const upperFirst = (v: string) => { const n = v.normalize('NFC').trim(); return n.charAt(0).toLocaleUpperCase() + n.slice(1); };
 
-export function NewTypeDialog({ types, undefinedKeys, fromValue, onCreated, onClose }: {
+export function NewTypeDialog({ types, undefinedKeys, fromValue, onCreated, onClose, sheet, opener }: {
   types: TypeDto[];
   /** `type` values used by objects without a definition (D-121): allowed, their objects become this type's. */
   undefinedKeys: string[];
   fromValue?: string;
   onCreated: (t: TypeDto) => void;
   onClose: () => void;
+  /** D-3615 (android-types §3): the phone's bottom sheet, and the control that opened it. */
+  sheet?: boolean;
+  opener?: HTMLElement | null;
 }) {
   const initial = fromValue === undefined ? '' : upperFirst(fromValue);
   const [name, setName] = useState(initial);
@@ -58,19 +62,25 @@ export function NewTypeDialog({ types, undefinedKeys, fromValue, onCreated, onCl
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void create(); } }} />
     </label>
   );
+  const body = (
+    <>
+      {field(t('ts.name'), name, setName, first, fromValue !== undefined)}
+      {field(t('ts.plural'), plural, setPlural, pluralRef)}
+      {fromValue !== undefined && field(t('ts.folder'), folder ?? plural, setFolder)}
+      <FieldError id={errId} text={error} />
+      <div className="form-actions">
+        <button data-command="newType.button0" type="button" onClick={onClose}>{t('newType.cancel')}</button>
+        <button data-command="newType.button1" type="button" className="primary" disabled={busy} onClick={() => void create()}>{t('newType.create')}</button>
+      </div>
+    </>
+  );
+  if (sheet) return <Sheet title={t('newType.title')} opener={opener} onClose={onClose}><div className="new-type">{body}</div></Sheet>;
   return (
     <div className="dialog-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-label={t('newType.title')} className="dialog new-type"
         onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } }}>
         <h2>{t('newType.title')}</h2>
-        {field(t('ts.name'), name, setName, first, fromValue !== undefined)}
-        {field(t('ts.plural'), plural, setPlural, pluralRef)}
-        {fromValue !== undefined && field(t('ts.folder'), folder ?? plural, setFolder)}
-        <FieldError id={errId} text={error} />
-        <div className="form-actions">
-          <button data-command="newType.button0" type="button" onClick={onClose}>{t('newType.cancel')}</button>
-          <button data-command="newType.button1" type="button" className="primary" disabled={busy} onClick={() => void create()}>{t('newType.create')}</button>
-        </div>
+        {body}
       </div>
     </div>
   );

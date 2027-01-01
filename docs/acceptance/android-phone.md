@@ -103,7 +103,7 @@ The layout is chosen by `layoutFor({ platform, width })`: `'phone'` for `android
 | `settings/sync`, `settings/sync/skipped`, `sync/setup` (AND-4, Android only; android-sync.md RA23, FR-VLT-01 AC-30; D-2784) | Settings › Sync, the not-synced list, the setup flow | `settings`' `Sync` row; the status line; the chooser and the permission screen |
 | `chooser` and the start screens | AND-1 (RA3…RA5) | start; `Open folder as vault…` |
 | `graph/<path>` (AND-5a) | the graph, android-graph.md RA28 | a note's Graph tab `Full screen` (android-note-tabs.md); `Center graph here` *(changed by AND-6, D-3063)* |
-| **Not offered:** `graph` (the empty graph page, removed by D-3061), `new/<type>`, `home`, `trash`, `type-settings/<key>`, `help/shortcuts`, `settings/shortcuts`, `settings/menu-bar`, `settings/trash-history`, `settings/previews`, `settings/backups` | land as an unknown route does (FR-UX-02's not-found rule); no control links to them | — |
+| **Not offered:** `graph` (the empty graph page, removed by D-3061), `new/<type>`, `home`, `trash`, `help/shortcuts`, `settings/shortcuts`, `settings/menu-bar`, `settings/trash-history`, `settings/previews`, `settings/backups` *(`type-settings/<key>` is offered since D-3615, android-types.md)* | land as an unknown route does (FR-UX-02's not-found rule); no control links to them | — |
 
 ### RA10. The drawer (FR-NAV-04; board N2; AP-2045, AP-2046)
 
@@ -111,7 +111,7 @@ Top to bottom:
 1. **Header:** the vault switcher `button` `Vault: <name>. Switch vault` (D-219's menu `Vaults`, FR-VLT-01 AC-29).
 2. **Entries:** `Inbox` (count), `Today`, `Tasks` (count), `Conflicts` (count, only while conflicts exist; from AND-4 it counts `phoneConflictRows`, the sync engine's rows first, then the index's pairs, android-sync.md FR-SYN-04 AC-17, D-2784).
 3. **`Pinned` section** (D-1429, D-1430), read-only (FR-HOM-02 AC-32).
-4. **`Types` section:** the desktop's Types list (FR-UX-02 AC-4 as changed by D-516), with counts and the same collation; no `New type`.
+4. **`Types` section:** the desktop's Types list (FR-UX-02 AC-4 as changed by D-516), with counts and the same collation; `New type` in its heading *(changed by D-3615, android-types.md FR-TYP-01 AC-50)*.
 5. **Entries:** `Tags`, `Queries` (count), `Settings`.
 6. **Bottom, always in view:** the version button `Tegg: About and Settings` (FR-UX-01 AC-8), and on its line `Theme` and `Vault settings` (D-3611, FR-UX-01 AC-16).
 
@@ -125,7 +125,7 @@ Not in the drawer: `New object`, `Search` (both in the bottom bar), `Trash` (tra
 | --- | --- |
 | Every page | the parts RA8 lists as absent |
 | Note | the editor (no `contenteditable`, no ProseMirror view), title and property editing, the review toggle, `Page width`, the object menu's items except `Properties` and `Show Markdown source` / `Show formatted note` (AP-2042), `Open in Preview`, `Reveal in Finder`, the Create offer |
-| Type page, `type/task` | `Type settings`, `New <Type>`, `Add view`, `View actions` and tab chevrons, `Filter <plural>…`, `Filter by tag`, the sort button (replaced by the view-only line) *(changed by [android-views.md](android-views.md); D-3384: replaced by the sort line, a button that opens the sort sheet, RA39)*, `Columns`, column resize separators, header sorting, `Lanes`, lane grips, `+` and `New <Type>` tiles, card `More actions`, card and lane drags, `Restore` / `Remove from <plural> page` in tab states. Task checkboxes are drawn `aria-disabled` with `phone.viewOnly` |
+| Type page, `type/task` | `New <Type>`, `Add view`, `View actions` and tab chevrons, `Filter <plural>…`, `Filter by tag`, the sort button (replaced by the view-only line) *(changed by [android-views.md](android-views.md); D-3384: replaced by the sort line, a button that opens the sort sheet, RA39)*, `Columns`, column resize separators, header sorting, `Lanes`, lane grips, `+` and `New <Type>` tiles, card `More actions`, card and lane drags, `Restore` / `Remove from <plural> page` in tab states. Task checkboxes are drawn `aria-disabled` with `phone.viewOnly` |
 | Query page, Queries page | `New query`, `Find a query…` and its sort (AP-2060), `Edit query`, `Save as query…`, row menus, rename, trash, pin, the sort button |
 | Query block in a note | `Edit query`, `Columns`, the sort button, column resize, `Save as query…` |
 | Inbox | the type filter, `Mark all reviewed`, `Triage actions`, the `Reviewed` checkboxes, selection, the key hint, `Quick Capture` (AP-2039) |
@@ -134,7 +134,7 @@ Not in the drawer: `New object`, `Search` (both in the bottom bar), `Trash` (tra
 | Daily note | the review toggle; the Tasks-due checkboxes are drawn `aria-disabled` |
 | Mindmap | `Mindmap layout`, `Edit node`, node clicks that switch to List |
 | Conflicts | every resolve action (AP-2046) |
-| Drawer | pin, unpin, reorder, drop targets, `New type`, `Trash` |
+| Drawer | pin, unpin, reorder, drop targets, `Trash` |
 | Graph (AND-5a) | android-graph.md RA28's absent parts: `Recenter`, the hint, `Show all`, the filter column, `Connections`, the preset editing items (`Save as new preset…`, `Update`, `Rename`, `Delete`, `Revert`), `Open full view`, the hover ring, `More actions` |
 
 ### RA12. Back and gestures (FR-NAV-03; AP-2036, AP-2040)
@@ -218,7 +218,7 @@ Proposals for the contract:
   - `Tags`, `Queries` with `9`, `Settings`;
   - the version button at the bottom, with `Theme` and `Vault settings` on its line (D-3611).
 
-  There is no `Conflicts` entry (no conflicts), no `New object`, `Search`, `Trash` or `New type`. With the `conflicts/` fixture, `Conflicts` shows after `Tasks` with its count. The entry of the current route has `aria-current="page"`. *(L5p)* Test: `fr_nav_04_ac13_drawer_entries`
+  There is no `Conflicts` entry (no conflicts), no `New object`, `Search` or `Trash` *(`New type` is there since D-3615)*. With the `conflicts/` fixture, `Conflicts` shows after `Tasks` with its count. The entry of the current route has `aria-current="page"`. *(L5p)* Test: `fr_nav_04_ac13_drawer_entries`
 - **AC-14** *(retired by [android-menu.md](android-menu.md) FR-NAV-04 AC-16; D-3120…D-3131)* **How the drawer opens and closes.** `Menu` opens it from the left, width min(320, viewport − 56) px, over a scrim, and moves the focus to its first entry. While it is open, the rest of the page is `inert` and Tab cycles inside it.
   - It closes on: a tap on an entry (which navigates), a tap on the scrim, Esc, system Back (RA12) and `Menu` again. After a close without navigation the focus returns to `Menu`; after a navigation it is on the new page's heading (D-130).
   - It never opens by an edge swipe (AP-2040). Opening and closing add no history entry and write nothing.

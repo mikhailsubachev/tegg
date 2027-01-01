@@ -7,6 +7,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { t } from '../i18n/catalog';
 import { ipc } from '../ipc/client';
 import { iconInUse } from '../shell/Icon';
+import { isPhone } from '../phone/layout';
+import { Sheet } from '../phone/Sheet';
 import { placePopup, POPUP_MARGIN } from '../shell/placement';
 import { loadIconSet } from './load';
 import { recentIcons, rememberIcon } from './recent';
@@ -108,7 +110,8 @@ function IconPicker({ anchor, title, current, allowNone, onChoose, onDone }: Ico
     loadIconSet().then((s) => { if (live) setSet(s); }, () => { if (live) setFailed(true); });
     return () => { live = false; };
   }, []);
-  useEffect(() => { input.current?.focus(); }, []);
+  const phone = isPhone();
+  useEffect(() => { if (!phone) input.current?.focus(); }, []); // D-3615: on the phone the keyboard stays closed
 
   const groups: Group[] = useMemo(() => {
     // Before the set has loaded, Recent is shown from the UI state at once (its drawings follow with the set).
@@ -162,7 +165,7 @@ function IconPicker({ anchor, title, current, allowNone, onChoose, onDone }: Ico
   // Placement (v1-views §20's rule), after the first layout.
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || phone) return;
     const r = anchor.getBoundingClientRect();
     const box = el.getBoundingClientRect();
     // The natural height, also while a `maxHeight` of an earlier placement holds the picker smaller.
@@ -200,6 +203,7 @@ function IconPicker({ anchor, title, current, allowNone, onChoose, onDone }: Ico
 
   // Outside clicks close the picker without writing.
   useEffect(() => {
+    if (phone) return; // the sheet has its own scrim
     const outside = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node) && !anchor.contains(e.target as Node)) onDone(false); };
     document.addEventListener('mousedown', outside, true);
     return () => document.removeEventListener('mousedown', outside, true);
@@ -284,10 +288,8 @@ function IconPicker({ anchor, title, current, allowNone, onChoose, onDone }: Ico
 
   const selId = flat[sel] ? `${base}-${flat[sel].g}-${flat[sel].r.name}` : undefined;
   const q = query.trim();
-  return (
-    <div ref={ref} role="dialog" aria-modal="false" aria-label={t('iconPicker.title', { name: title })} data-icon-picker="" className="popover icon-picker"
-      style={pos ? { position: 'fixed', left: pos.left, top: pos.top, maxHeight: pos.maxHeight ?? undefined } : { position: 'fixed', left: -9999, top: 0 }}
-      onKeyDown={onKey}>
+  const body = (
+    <>
       <input ref={input} type="text" role="combobox" className="icon-picker-search" aria-label={t('iconPicker.search')} placeholder={t('iconPicker.search')}
         aria-controls={`${base}-grid`} aria-expanded="true" aria-autocomplete="list" aria-activedescendant={selId} value={query} spellCheck={false} autoComplete="off"
         onChange={(e) => { typed.current = true; pendingEnter.current = false; pendingResults.current = true; mark('icon-picker-input'); setQuery(e.target.value); }}
@@ -338,6 +340,15 @@ function IconPicker({ anchor, title, current, allowNone, onChoose, onDone }: Ico
         </div>
       )}
       <div className="sr-live" role="status" aria-live="polite">{live ? <Fragment>{live}</Fragment> : null}</div>
+    </>
+  );
+  // D-3615 (docs/contracts/android-types.md §3): a bottom sheet on the phone.
+  if (phone) return <Sheet title={t('iconPicker.title', { name: title })} opener={anchor} attrs={{ 'data-icon-picker': '' }} onClose={() => onDone(false)}><div ref={ref} className="icon-picker" onKeyDown={onKey}>{body}</div></Sheet>;
+  return (
+    <div ref={ref} role="dialog" aria-modal="false" aria-label={t('iconPicker.title', { name: title })} data-icon-picker="" className="popover icon-picker"
+      style={pos ? { position: 'fixed', left: pos.left, top: pos.top, maxHeight: pos.maxHeight ?? undefined } : { position: 'fixed', left: -9999, top: 0 }}
+      onKeyDown={onKey}>
+      {body}
     </div>
   );
 }

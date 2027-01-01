@@ -83,7 +83,9 @@ test('ar_03_ac11_ui_skips_missing_commands_on_android', async ({ browser }) => {
   await startReads(core, 'Android');
   assert.deepEqual(await logoMenuItems(page), ['Settings…'], 'Android: the logo menu has no About Tegg');
   for (const t of EXCLUDED_PALETTE) assert.ok(!(await paletteFor(page, t)).some((o) => o.startsWith(t)), `Android: the palette lists no ${t}`);
-  for (const t of ['Reveal vault in Finder', 'New type…', 'Add starter types…', 'Rename tag…', 'Delete tag…', 'New view…', 'Open graph', 'Delete permanently…']) {
+  // AC-Test-Change: D-3615: `New type…` is listed (ANDROID_HIDDEN_COMMANDS loses type.new).
+  assert.ok((await paletteFor(page, 'New type…')).some((o) => o.startsWith('New type…')), 'Android: the palette lists New type…');
+  for (const t of ['Reveal vault in Finder', 'Add starter types…', 'Rename tag…', 'Delete tag…', 'New view…', 'Open graph', 'Delete permanently…']) {
     // D-3377: `Open graph of the vault` is offered on Android (D-3351); only the local graph's `Open graph` is not.
     assert.ok(!(await paletteFor(page, t)).some((o) => o.startsWith(t) && !o.startsWith('Open graph of the vault')), `Android: the palette lists no ${t} (groups P5, J, V, O)`);
   }
