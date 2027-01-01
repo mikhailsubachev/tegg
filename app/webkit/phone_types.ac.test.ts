@@ -1,6 +1,6 @@
 // D-3615, L5p (projects `phone-webkit`, `phone-chromium`): docs/acceptance/android-types.md, managing types on the phone:
 // FR-TYP-01 AC-50…AC-53, FR-TYP-03 AC-15, AC-16, FR-TYP-11 AC-30, FR-TYP-04 AC-15…AC-18, FR-TYP-05 AC-11, FR-TYP-12 AC-19,
-// FR-UX-04 AC-28, FR-UX-03 AC-75, FR-UX-05 AC-44. Contract docs/contracts/android-types.md; the rules of names, keys, jobs
+// FR-UX-04 AC-28, FR-UX-03 AC-75, FR-UX-05 AC-49. Contract docs/contracts/android-types.md; the rules of names, keys, jobs
 // and dialogs are the Mac's (types.md, type-moves.md, cards.md), so the fake core's type and job commands are the desktop's.
 //
 // The vault is `phoneVault()` (17 Books) plus a property ISBN without values, the type Sbírka without objects and the page
@@ -1116,9 +1116,9 @@ test('fr_ux_03_ac75_type_commands_on_the_phone', async ({ browser }) => {
   await undefinedType.close();
 });
 
-// ------------------------------------------------------------------------------------------------ FR-UX-05 AC-44
+// ------------------------------------------------------------------------------------------------ FR-UX-05 AC-49
 
-test('fr_ux_05_ac44_type_settings_in_both_themes', async ({ browser }) => {
+test('fr_ux_05_ac49_type_settings_in_both_themes', async ({ browser }) => {
   test.setTimeout(480_000);
   for (const theme of ['light', 'dark'] as const) {
     const check = async (page: Page, how: string) => {

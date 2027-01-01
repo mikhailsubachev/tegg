@@ -109,9 +109,9 @@ Every test runs on synthetic vaults (D-62). Levels are test-strategy.md's; L5p r
 
 - **AC-75** `type.new` is in the phone's commands with an open vault, `type.openSettings` on a defined type's page, and `type.changeIcon`, `card.add` and `card.reset` on the settings page. Every control of the page runs a registered command. The commands of what the phone leaves out (`views.*` except the tabs' `views.tab:<name>`, `views.next` and `views.previous`, `vault.addStarterTypes`, `note.changeType`, `job.undo.*`) stay hidden. *(L5p)* Test: `fr_ux_03_ac75_type_commands_on_the_phone`
 
-### FR-UX-05 Type settings in both themes (adds to AC-1…AC-43)
+### FR-UX-05 Type settings in both themes (adds to AC-1…AC-48)
 
-- **AC-44** In the light and the dark theme the page's texts, borders and states pass the contrast checks of FR-UX-05. *(L5p)* Test: `fr_ux_05_ac44_type_settings_in_both_themes`
+- **AC-49** In the light and the dark theme the page's texts, borders and states pass the contrast checks of FR-UX-05. *(L5p)* Test: `fr_ux_05_ac49_type_settings_in_both_themes`
 
 ## Owner checks (manual)
 
