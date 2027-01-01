@@ -21,6 +21,14 @@ Written by `test-author` from the criteria and the contract, reviewed by `test-r
 | 9 | The focus was lost after quick removals, after the question and on the chooser | Fixed |
 | – | Not traced: a rename still running in the closed vault | Refused with `CantCheck` while its journal is there |
 
+## Found by the tests
+
+`FR-UX-03 AC-2` failed now and then once the palette had one more command: `Show related`, answering late, took the focus from the palette opened after it. Fixed there and for `Remove vaults not found` (`bug_3609_fr_ux_03_a_late_answer_keeps_out_of_the_palette.test.ts`).
+
+## Run in the cloud container
+
+WebKit: the new tests and about 50 files that use the vault menu, the chooser or the palette; what failed either passes alone or fails on main there too (Mac-only keys). Unit tests: 939 of 945, the other six need macOS, the full git history or a faster machine. Android shell: type check only.
+
 ## Not run
 
 The push gate (it can't pass in the cloud container), the real-app test `app/e2e/vault_remove.ac.test.ts`, and a real phone: the removal commands themselves (`remove_closed`, the start gate) run on Android only and have no automated test beyond the parts compiled on every target.

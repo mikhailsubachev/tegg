@@ -73,7 +73,8 @@ export function VaultSwitcher({ vault, onOpenPath, onOpenFolder, onCreate, onSet
   };
   const undo = () => { void vaults.undo((first) => { focusNext.current = first; }); };
   const command = useRef(() => {});
-  command.current = () => { void vaults.load().then((l) => removeMissing(l)); };
+  // A dialog opened meanwhile (the palette again) keeps the focus: nothing opens over it and nothing is removed.
+  command.current = () => { void vaults.load(() => !document.querySelector('[role="dialog"]')).then((l) => removeMissing(l)); };
   useEffect(() => {
     if (label) return undefined;
     const run = () => command.current();

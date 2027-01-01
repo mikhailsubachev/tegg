@@ -42,10 +42,12 @@ export function useRecentVaults(openPath: string | null) {
   const isLeaving = (r: RecentVaultDto) => leaving.some((p) => same(p, r.path));
   const without = (paths: string[]) => setList((l) => l && l.filter((r) => !paths.some((p) => same(p, r.path))));
 
-  const load = async (): Promise<RecentVaultDto[]> => {
+  /** Shows the list, unless it was closed or `wanted` says no by the time the core answers (null then). */
+  const load = async (wanted?: () => boolean): Promise<RecentVaultDto[] | null> => {
     const at = shown.current;
     const l = await ipc.vaultRecent().catch(() => [] as RecentVaultDto[]);
-    if (at === shown.current) setList(l);
+    if (at !== shown.current || (wanted && !wanted())) return null;
+    setList(l);
     return l;
   };
   const close = () => { shown.current += 1; setList(null); setRemoved(null); setAsk(null); };

@@ -178,6 +178,8 @@ export function RelatedPanel({ path, showLinked, onToggleLinked, onOpen, onOwnSa
     if (focusFirst <= focusConsumed || state === 'idle' || state === 'loading') return;
     focusConsumed = focusFirst;
     requestAnimationFrame(() => {
+      // A dialog opened before the answer came (the palette again) keeps the focus and the keys.
+      if (document.activeElement?.closest('[role="dialog"]')) return;
       const first = box.current?.querySelector<HTMLElement>('[data-related-entry] a[data-link-kind="note"]');
       (first ?? sw.current)?.focus();
     });
