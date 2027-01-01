@@ -508,9 +508,6 @@ fn ar_03_ac21_only_type_jobs_on_the_phone_interrupted_undo_or_redo_of_a_folder_m
     interrupted_undo_or_redo(folder("kniha", "Četba"));
 }
 
-/// android-sync §27.1 ("every other interrupted job stays Unsupported") and android-types §1 ("independent of
-/// `allow_note_rename`"): the rename's switch doesn't open the way for an interrupted Undo of a type job.
-
 // ------------------------------------------------------------------------------------------------ AR-03 AC-23
 
 #[test]

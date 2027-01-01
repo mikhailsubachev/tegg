@@ -364,3 +364,23 @@ fn ar_03_ac22_type_commands_on_android() {
         }
     }
 }
+
+/// AR-03 AC-23 (D-3615): each of the five commands asks `every_note_here` before it calls the core; `type_patch` only for
+/// the operations that need every note.
+#[test]
+fn ar_03_ac23_the_shell_checks_first() {
+    let src = |f: &str| std::fs::read_to_string(manifest_dir().join("src").join(f)).unwrap_or_default();
+    let sources = [src("lib.rs"), src("shell4e.rs")].concat();
+    let body = |name: &str| -> String {
+        let at = sources.find(&format!("fn {name}(")).unwrap_or_else(|| panic!("fn {name}"));
+        let rest = &sources[at..];
+        rest[..rest.find("\n}").expect("its end")].to_string()
+    };
+    for (command, call) in [("type_delete", ".type_delete("), ("value_remove_start", "JobOp::ValueRemove"), ("review_switch_start", "JobOp::ReviewSwitch"), ("type_delete_start", "JobOp::TypeDelete"), ("type_patch", ".type_patch(")] {
+        let b = body(command);
+        let check = b.find("every_note_here(&app)?").unwrap_or_else(|| panic!("{command} asks every_note_here"));
+        let run = b.find(call).unwrap_or_else(|| panic!("{command} calls the core ({call}):\n{b}"));
+        assert!(check < run, "{command} checks before it writes");
+    }
+    assert!(body("type_patch").contains("needs_every_note"), "type_patch checks only what needs every note");
+}

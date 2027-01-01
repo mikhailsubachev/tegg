@@ -420,6 +420,18 @@ test('fr_typ_01_ac52_general_settings_on_the_phone', async ({ browser }) => {
   }
 });
 
+test('fr_typ_01_ac52_hiding_the_app_commits_the_field', async ({ page }) => {
+  const core = await settings(page);
+  const name = field(section(page, 'General'), 'Name');
+  await name.fill('Kniha');
+  assert.deepEqual((await onePatch(core, 'hiding the app', () => core.visibility('hidden'))).ops, [{ op: 'set', field: 'name', value: 'Kniha' }], 'the name is saved');
+  await core.visibility('visible');
+  const folder = field(section(page, 'General'), 'Folder in the vault');
+  await folder.fill('Čet');
+  await noPatch(core, 'hiding the app in the folder field', async () => { await core.visibility('hidden'); await core.visibility('visible'); });
+  assert.equal(await folder.inputValue(), 'Čet', 'the half-typed folder is still there');
+});
+
 // ------------------------------------------------------------------------------------------------ FR-TYP-01 AC-53
 
 test('fr_typ_01_ac53_create_type_for_an_undefined_value_on_the_phone', async ({ page }) => {
@@ -718,6 +730,40 @@ test('fr_typ_04_ac16_the_status_stays_on_the_phone', async ({ browser }) => {
   await context.close();
 });
 
+test('fr_typ_04_ac16_a_later_result_does_not_take_an_undo_away', async ({ page }) => {
+  const core = await settings(page);
+  const before = await core.files();
+  await CHANGES['a property'].go(page);
+  await must(jobStatus(page, CHANGES['a property'].status), 'the first status', JOB_MS);
+  const between = await core.files();
+  await tap(page, button(await askDeleteProperty(page, 'Rating'), 'Delete from 12 notes'), 'Delete from 12 notes');
+  const second = await must(jobStatus(page, /^Deleted Rating/), 'the second status', JOB_MS);
+  assert.ok(await absent(jobStatus(page, CHANGES['a property'].status), 500), 'one status at a time');
+  await tap(page, button(second, 'Undo'), 'Undo of the second');
+  await unchanged(core, between, 'Undo of the second', JOB_MS);
+  const first = await must(jobStatus(page, CHANGES['a property'].status), 'the first status shows again', JOB_MS);
+  await tap(page, button(first, 'Undo'), 'Undo of the first');
+  await unchanged(core, before, 'Undo of the first', JOB_MS);
+  assert.ok(await absent(jobStatus(page, /Undo|Deleted/), 2000), 'nothing waits any more');
+});
+
+test('fr_typ_04_ac16_an_undo_says_which_notes_it_left', async ({ page }) => {
+  const core = await settings(page);
+  const before = await core.files();
+  await CHANGES['a property'].go(page);
+  const st = await must(jobStatus(page, CHANGES['a property'].status), 'the status', JOB_MS);
+  const now = await core.files();
+  const edited = books(before).find((p) => now[p] !== before[p])!;
+  await core.setFile(edited, `${now[edited]}\nZ Macu.\n`);
+  await tap(page, button(st, 'Undo'), 'Undo');
+  const left = await must(jobStatus(page, /^1 note changed since and wasn't undone/), 'the Undo says so', JOB_MS);
+  assert.equal(await fileOf(core, edited), `${now[edited]}\nZ Macu.\n`, 'the note keeps what came from outside');
+  await sleep(6000); // fixed-wait: the Mac's statuses go after 5 s, this one must stay
+  assert.ok(await seen(left, 100), 'it stays until it is closed');
+  await tap(page, button(left, 'Show'), 'Show');
+  await must(page.getByText(edited.split('/').pop()!.replace(/\.md$/, '')).last(), 'the list names the note');
+});
+
 // ------------------------------------------------------------------------------------------------ FR-TYP-04 AC-17
 
 test('fr_typ_04_ac17_delete_an_empty_property_on_the_phone', async ({ browser }) => {
@@ -727,7 +773,7 @@ test('fr_typ_04_ac17_delete_an_empty_property_on_the_phone', async ({ browser })
     const before = await core.files();
     const d = await askDeleteProperty(page, 'ISBN');
     const text = flat(await d.innerText());
-    assert.ok(text.includes('No book has a value. Only the type definition changes.'), `${what}: the question says so: ${text}`);
+    assert.ok(text.includes(what === 'complete' ? 'No book has a value. Only the type definition changes.' : 'No book on this phone has a value. Only the type definition changes.'), `${what}: the question says so: ${text}`);
     await onePatch(core, `${what}: Delete property`, () => tap(page, button(d, 'Delete property'), 'Delete property'));
     assert.equal(await fileOf(core, BOOK), before[BOOK].replace(ISBN_ITEM, ''), `${what}: the item left the type file`);
     await onlyFile(core, before, BOOK, what);
