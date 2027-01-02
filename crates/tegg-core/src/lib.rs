@@ -1009,6 +1009,13 @@ impl Core {
         let _ = tegg_vault::write_local_file(&self.shared.vault.local_dir().join(LAST_FILE), last.to_string().as_bytes());
     }
 
+    /// `nav_opened` with the route `menu` (D-3618, FR-HOM-04 AC-3): the phone's Menu page is the last page, so the next
+    /// start shows it. Not an opened note: no switcher recency (D-138). Machine-local; never writes to the vault.
+    pub fn record_menu(&self) {
+        let last = serde_json::json!({ "path": MENU_ROUTE, "id": null });
+        let _ = tegg_vault::write_local_file(&self.shared.vault.local_dir().join(LAST_FILE), last.to_string().as_bytes());
+    }
+
     /// `vault_last`: the last opened note by path if it is still indexed, else the object with the same `id`
     /// (external rename); `None` when neither exists or it was moved to `.trash/` (D-132). Never writes.
     pub fn last_opened(&self) -> Option<(String, Option<String>)> {
@@ -1018,6 +1025,10 @@ impl Core {
         let id = v.get("id").and_then(|i| i.as_str()).map(str::to_string);
         // D-349: a daily route, virtual or not, reopens as that route.
         if path.strip_prefix("daily/").and_then(tegg_format::date::parse_date).is_some() {
+            return Some((path, None));
+        }
+        // D-3618: so does the phone's Menu page.
+        if path == MENU_ROUTE {
             return Some((path, None));
         }
         let index = self.index();
@@ -1068,6 +1079,8 @@ impl Core {
 }
 
 const LAST_FILE: &str = "last-opened.json";
+/// The phone's Menu page in `LAST_FILE` (D-3618): its route, which no vault file's path can equal (they end in `.md`).
+const MENU_ROUTE: &str = "menu";
 const LAST_NOTE_FILE: &str = "last-note.json";
 
 // ---------------------------------------------------------------------------------------------------------------
