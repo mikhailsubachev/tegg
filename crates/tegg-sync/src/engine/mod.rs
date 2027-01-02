@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use serde_json::{json, Value};
 use tegg_vault::{create_local_dir, read_local_file, AppDirs, LocalFs, Vault, VaultError};
 
-pub use closed::closed_vault_pending;
+pub use closed::{closed_vault_pending, folder_gone};
 
 use crate::clock::Clock;
 use crate::overlay::SyncedFs;
@@ -459,11 +459,6 @@ impl Engine {
 
     fn is_retired(&self) -> bool {
         self.retired.load(Ordering::SeqCst)
-    }
-
-    /// §28 (D-3609): paired, and the first run has finished.
-    pub(crate) fn first_run_done(&self) -> bool {
-        lock(&self.shared).pairing.as_ref().is_some_and(|p| p.first_run_done)
     }
 
     /// §23.1 (D-2792): the held trashes' paths, NFC, sorted (`held.json`).

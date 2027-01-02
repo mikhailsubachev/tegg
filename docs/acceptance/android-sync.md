@@ -400,7 +400,12 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
   - A removal that is cut short (the app is ended, or a file can't be deleted) never leaves a vault with files missing that a later sync would trash on Google Drive: the vault is gone from the list and its sync state goes, and the next start removes the rest. This holds for the open vault too.
 
   *(L5p; L1 for the last two)* Test: `fr_vlt_01_ac43_remove_a_synced_vault_that_is_not_open`, `fr_vlt_01_ac43_…` in `app/src-tauri/src/recent.rs` and `syncremove.rs`, `bug_3609_fr_vlt_01_an_interrupted_removal_leaves_no_half_vault`
-- **AC-44** **What the removal deletes (D-3609, D-2794, D-2796; T1).** `closed_vault_pending` counts, for a synced vault nobody has open, its changed, new and deleted files and its conflicts, as `Engine::pending` and `Engine::conflicts` do for the open one, and returns an error when the files can't be listed; counting changes no file, doesn't put the vault on the recent list or make it the last opened, and sends Drive nothing. A first run that hasn't finished is an error too. *(L4s)* Test: `fr_vlt_01_ac44_pending_of_a_closed_vault`
+- **AC-44** **What the removal deletes (D-3609, D-2794, D-2796; T1).** `closed_vault_pending` counts, for a synced vault nobody has open, its changed, new and deleted files and its conflicts, as `Engine::pending` and `Engine::conflicts` do for the open one, and returns an error when the files can't be listed; counting changes no file, doesn't put the vault on the recent list or make it the last opened, and sends Drive nothing. A first run that hasn't finished counts the same way: what it brought down is on Drive, any other file isn't (D-3616). *(L4s)* Test: `fr_vlt_01_ac44_pending_of_a_closed_vault`, `bug_3616_fr_vlt_01_an_unfinished_download_counts_only_what_drive_lacks`
+- **AC-45** **Removing a vault whose Drive folder is gone (D-3616; T1).** When the vault's folder on Google Drive is deleted, in the trash or not this account's, `Remove` doesn't remove yet, from the list or in Settings › Sync, and whether the vault is open or not. It asks `The folder of “sync” can't be found on Google Drive. This phone may hold the only copy of its notes, and removing the vault deletes it.` with `Remove anyway` and `Cancel`.
+  - `Remove anyway` removes the phone's copy, also with changes that never reached Drive and when the first run never finished. `Cancel` changes nothing.
+  - Whether the folder is there takes one request; without an answer (offline, signed out) it is what the last sync found. When Settings › Sync already shows that the folder can't be found, it asks this question at once.
+
+  *(L4s, L5p)* Test: `bug_3616_fr_vlt_01_…` in `crates/tegg-sync/tests/bug_3616.rs` and `app/webkit/bug_3616_fr_vlt_01_a_vault_whose_drive_folder_is_gone_phone.test.ts`
 
 ### FR-VLT-03 Attachments on demand (adds to AC-1…AC-5)
 
@@ -774,7 +779,7 @@ These need the owner's phone, Mac, Google account and Cloud project. They are re
 | --- | --- | --- |
 | FR-SYN-20 | AC-1…AC-18 (18) | D-2001, D-2005, plan §3.4, §5; D-2700, D-2705, D-2706, D-2710, D-2711, D-2714, D-2716…D-2724, D-2730 (AP-2200, AP-2205, AP-2206, AP-2210, AP-2211, AP-2214, AP-2216…AP-2224, AP-2230) |
 | FR-SYN-21 | AC-1, AC-2 (2) | D-2003, D-2004; D-2708 (AP-2208) |
-| FR-VLT-01 | AC-30…AC-35, AC-43, AC-44 (8) | D-2015, D-2016, D-2035; D-2708, D-2709 (AP-2208, AP-2209); D-2821, D-2824; D-2910; D-3609 |
+| FR-VLT-01 | AC-30…AC-35, AC-43…AC-45 (9) | D-2015, D-2016, D-2035; D-2708, D-2709 (AP-2208, AP-2209); D-2821, D-2824; D-2910; D-3609; D-3616 |
 | FR-VLT-03, FR-ATT-01 | AC-6, AC-7; AC-18 (3) | plan §3.4; D-2711…D-2713 (AP-2211…AP-2213) |
 | FR-VLT-03 | AC-8…AC-10 (3) | D-2818…D-2820 (0.11.1 feedback) |
 | FR-SYN-02 | AC-18, AC-19 (2) | plan §5 |

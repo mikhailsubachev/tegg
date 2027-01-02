@@ -50,9 +50,15 @@ export function SyncSettings({ heading, vaultName, onGo }: { heading: Heading; v
     void syncIpc.settingsSet(patch).then(() => refreshSync(), () => refreshSync());
   };
   const refused = (count: number): Ask => ({ title: t('sync.remove'), body: t('sync.removeRefused', { count }), ok: null });
+  /** D-3616: the Drive folder is gone, so what isn't on Drive never will be: the owner decides. */
+  const removeGone = (): Ask => ({
+    title: t('sync.remove'), body: t('sync.removeGone', { name: vaultName }), ok: t('sync.removeAnyway'),
+    run: async () => { try { await syncIpc.removeVault(undefined, true); } catch { await refreshSync(); } },
+  });
   const remove = async () => {
     // A fresh read: the page's copy may predate the last save (FR-SET-01 AC-16), and the refusal must count it.
     const now = await syncIpc.state().catch(() => s);
+    if (now.status === 'folderGone') { setAsk(removeGone()); return; }
     const count = now.pending + now.conflicts.length;
     if (count > 0) { setAsk(refused(count)); return; }
     setAsk({
@@ -60,6 +66,7 @@ export function SyncSettings({ heading, vaultName, onGo }: { heading: Heading; v
       run: async () => {
         try { await syncIpc.removeVault(); } catch (e) {
           if (errorKind(e) === 'NotSynced') setAsk(refused(Number((e as { message?: string }).message) || 1));
+          else if (errorKind(e) === 'FolderGone') setAsk(removeGone());
           // §23.3 (D-2796): the core can't read the pending count, so nothing was removed.
           else if (errorKind(e) === 'CantCheck') setAsk({ title: t('sync.remove'), body: t('sync.removeCantCheck'), ok: null });
         }
