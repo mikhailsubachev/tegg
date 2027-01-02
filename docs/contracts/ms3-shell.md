@@ -470,6 +470,35 @@ impl Vault {
 - Catalog: `vault.remove` = `Remove {name} from the list`; `vault.removed` = `Removed “{name}” from the list`; `vault.removedCount` = `Removed {count} vault(s) from the list`; `vault.undoRemove` = `Undo`; `vault.removeMissing` = `Remove {count} vaults not found`; `cmd.removeMissingVaults` = `Remove vaults not found`. The ×'s tooltip is `vault.removeTip` = `Remove from list`.
 - Fake core (L5): `vault_recent_remove` and `vault_recent_restore` change `recent` with these rules; neither counts as a vault write.
 
+### 12.7 The window's size and position (D-3618; FR-UX-02 AC-27…AC-30)
+
+`app/src-tauri/src/winframe.rs`, `pub mod winframe` of `tegg_app_lib`; the functions below are pure apart from the one file and compiled on every target, the wiring to the window is desktop-only. No IPC command and no UI part.
+
+```rust
+pub const FILE: &str = "window-state.json";            // in the Application Support root (AppDirs.root)
+pub const DEFAULT_SIZE: (f64, f64) = (1280.0, 800.0);
+pub const MIN_SIZE: (f64, f64) = (800.0, 500.0);
+
+/// Points, from the top left of the main display; y grows downwards. File: {"x":…,"y":…,"width":…,"height":…}
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Frame { pub x: f64, pub y: f64, pub width: f64, pub height: f64 }
+/// `bounds`: the whole display; `work`: without the menu bar and the Dock.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Display { pub bounds: Frame, pub work: Frame }
+
+/// None: missing, unreadable, not finite, or a width or height of 0 or less.
+pub fn load(root: &Path) -> Option<Frame>;
+/// Ok(false): the file already holds this frame and isn't written.
+pub fn save(root: &Path, frame: &Frame) -> io::Result<bool>;
+/// AC-28. `displays[0]` is the main display; with no displays the frame is returned with the minimum size applied.
+pub fn place(saved: Frame, displays: &[Display]) -> Frame;
+```
+
+- `place`, in order: raise the size to `MIN_SIZE`; (a) wholly on the displays' `bounds` together: unchanged; (b) the title bar (the frame's top 44 pt) overlaps some display's `work` by at least 100 pt in width and 20 pt in height, and the frame is no wider and no higher than that display's `bounds`: unchanged; (c) no overlap with any display: centred in `displays[0].work`, the size limited to it; (d) otherwise: the size limited to the `work` of the display with the largest overlap, then moved by the smallest distance that puts it inside. A work area smaller than `MIN_SIZE` keeps `MIN_SIZE` and the work area's top left corner.
+- With no stored frame the window has `DEFAULT_SIZE`, limited to and centred in `displays[0].work`. On equal overlaps in (d) the earlier display wins. `save` creates a missing root folder.
+- The main window is built with the placed frame, so it never jumps after it appears. A hidden login launch (D-547) uses it too.
+- While the app runs, a move or resize stores the frame within 1 s, at most twice a second; a normal quit stores it once more. In full screen nothing is stored.
+
 ### 12.4 Tests
 
 - L1: `app/test/history.ac.test.ts` (history semantics), `app/test/logo.ac.test.ts` (assets).
