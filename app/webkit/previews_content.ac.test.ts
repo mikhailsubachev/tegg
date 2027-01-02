@@ -11,6 +11,12 @@ import {
 
 test.use({ timezoneId: ZONE });
 
+/**
+ * How long a live update may take: the 2 s of the AC. The push gate runs six browsers beside a Cargo lane, where a correct
+ * update takes longer (D-343: latency is not asserted there), so it only waits for the update to arrive.
+ */
+const LIVE_MS = process.env.VERIFY_GATE === 'push' ? 10_000 : 2000;
+
 /** Opens Odkazy (editor) and previews link `n` of the paragraph starting with `start`. */
 async function previewOf(page: Page, start: string, n: number, title: string, o: Parameters<typeof startPreviews>[1] = {}) {
   const core = await startPreviews(page, { at: PV.odkazy, ...o });
@@ -55,8 +61,8 @@ test('fr_lnk_10_ac2_changing_the_type_preview_list_updates_the_open_strip', asyn
   // Slice OC (D-2054): the strip follows the type's card list (`card:`), no longer `preview`.
   await core.setFile(PV.projektYml, swap(yml, 'preview: [stav, vlastník, termín, rozpočet]', 'preview: [stav, vlastník, termín, rozpočet]\ncard: [termín]'));
   const items = () => strip(dlg).locator('[data-attribute]').allInnerTexts().then((x) => x.map(flat)).catch(() => [] as string[]);
-  const got = await eventually(items, (x) => JSON.stringify(x) === JSON.stringify(['Termín Dec 31, 2026']), 2000);
-  assert.deepEqual(got, ['Termín Dec 31, 2026'], 'only Termín within 2 s');
+  const got = await eventually(items, (x) => JSON.stringify(x) === JSON.stringify(['Termín Dec 31, 2026']), LIVE_MS);
+  assert.deepEqual(got, ['Termín Dec 31, 2026'], 'only Termín in time');
 });
 
 test('fr_lnk_10_ac3_rendered_body_in_order_with_shifted_headings_and_nothing_hidden_shown', async ({ page }) => {

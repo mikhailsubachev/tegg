@@ -11,6 +11,12 @@ import {
 
 test.use({ timezoneId: ZONE });
 
+/**
+ * How long a live update may take: the 2 s of the AC. The push gate runs six browsers beside a Cargo lane, where a correct
+ * update takes longer (D-343: latency is not asserted there), so it only waits for the update to arrive.
+ */
+const LIVE_MS = process.env.VERIFY_GATE === 'push' ? 10_000 : 2000;
+
 async function openRozpocet(page: Page, o: Parameters<typeof startPreviews>[1] = {}) {
   const core = await startPreviews(page, { at: PV.odkazy, ...o });
   const dlg = await clickToPreview(page, await needOdkazyLink(page, 'Hlavní'), 'Rozpočet 2027', 'a click on Rozpočet 2027');
@@ -62,8 +68,8 @@ test('fr_lnk_11_ac11_an_external_append_shows_at_the_end_and_keeps_the_scroll', 
   const v0 = await firstVisible(art);
   assert.equal(v0?.text, 'Otevřené otázky', `scrolled to Otevřené otázky (${JSON.stringify(v0)})`);
   await core.setFile(PV.rozpocet, (await fileText(core, PV.rozpocet))! + '\nNový odstavec.\n');
-  const last = await eventually(async () => (await art.locator('p').allInnerTexts()).map(flat).pop(), (t) => t === 'Nový odstavec.', 2000);
-  assert.equal(last, 'Nový odstavec.', 'another program\'s append shows at the end within 2 s');
+  const last = await eventually(async () => (await art.locator('p').allInnerTexts()).map(flat).pop(), (t) => t === 'Nový odstavec.', LIVE_MS);
+  assert.equal(last, 'Nový odstavec.', 'another program\'s append shows at the end in time');
   const v1 = await firstVisible(art);
   assert.ok(v1 && v1.text === 'Otevřené otázky' && Math.abs(v1.offset - (v0?.offset ?? 0)) <= v1.line, `Otevřené otázky stays the first visible block (± one line): ${JSON.stringify(v1)}`);
   await noWrites(core, n0, 'append');
@@ -73,8 +79,8 @@ test('fr_lnk_11_ac11_a_title_change_updates_the_header_and_the_dialog_name', asy
   const { core } = await openRozpocet(page);
   const n0 = await mark(core);
   await core.setFile(PV.rozpocet, swap(await fileText(core, PV.rozpocet), 'title: Rozpočet 2027', 'title: Rozpočet 2028'));
-  const named = await eventually(() => page.getByRole('dialog', { name: 'Preview: Rozpočet 2028', exact: true }).count(), (n) => n === 1, 2000);
-  assert.equal(named, 1, 'the dialog is named Preview: Rozpočet 2028 within 2 s');
+  const named = await eventually(() => page.getByRole('dialog', { name: 'Preview: Rozpočet 2028', exact: true }).count(), (n) => n === 1, LIVE_MS);
+  assert.equal(named, 1, 'the dialog is named Preview: Rozpočet 2028 in time');
   const renamed = page.getByRole('dialog', { name: 'Preview: Rozpočet 2028', exact: true });
   assert.equal(flat(await renamed.locator('header h2').first().innerText().catch(() => '')), 'Rozpočet 2028', 'the header title');
   assert.equal(await previewCount(page), 1, 'still one popover');
@@ -85,7 +91,7 @@ test('fr_lnk_11_ac11_a_rename_with_the_same_id_follows_the_file', async ({ page 
   const { core, dlg } = await openRozpocet(page);
   const n0 = await mark(core);
   await core.renameFile(PV.rozpocet, 'Pages/Rozpočet 2028.md');
-  const p = await eventually(() => previewPath(previews(page)), (x) => x === nfc('Pages/Rozpočet 2028.md'), 2000);
+  const p = await eventually(() => previewPath(previews(page)), (x) => x === nfc('Pages/Rozpočet 2028.md'), LIVE_MS);
   assert.equal(p, nfc('Pages/Rozpočet 2028.md'), 'the preview stays open on the renamed file (data-preview-path updated)');
   assert.ok(!flat(await dlg.innerText()).includes('This object was moved or deleted.'), 'not shown as gone');
   assert.equal(await isDisabled(openBtn(dlg, 'Rozpočet 2027')), false, 'Open stays enabled');
@@ -98,7 +104,7 @@ for (const how of ['trash', 'delete'] as const) {
     const n0 = await mark(core);
     if (how === 'trash') await core.renameFile(PV.rozpocet, `.trash/${PV.rozpocet}`);
     else await core.setFile(PV.rozpocet, null);
-    const gone = await eventually(async () => flat(await anyContent(dlg).first().innerText().catch(() => '')), (t) => t === 'This object was moved or deleted.', 2500);
+    const gone = await eventually(async () => flat(await anyContent(dlg).first().innerText().catch(() => '')), (t) => t === 'This object was moved or deleted.', Math.max(LIVE_MS, 2500));
     assert.equal(gone, 'This object was moved or deleted.', `${how}: the content is replaced (preview.gone)`);
     const open = await need(dlg.getByRole('button', { name: /^Open / }), `${how}: the Open button`);
     assert.equal(await open.getAttribute('aria-disabled'), 'true', `${how}: Open is aria-disabled`);
@@ -116,8 +122,8 @@ test('fr_lnk_11_ac11_changing_jana_role_updates_her_open_preview', async ({ page
   const n0 = await mark(core);
   assert.ok(flat(await dlg.innerText()).includes('Analytička'), 'the role is shown');
   await core.setFile(PV.jana, swap(await fileText(core, PV.jana), 'role: Analytička', 'role: Vedoucí analytička'));
-  const t = await eventually(async () => flat(await dlg.innerText().catch(() => '')), (x) => x.includes('Role Vedoucí analytička'), 2000);
-  assert.ok(t.includes('Role Vedoucí analytička'), `the role updates within 2 s: ${t}`);
+  const t = await eventually(async () => flat(await dlg.innerText().catch(() => '')), (x) => x.includes('Role Vedoucí analytička'), LIVE_MS);
+  assert.ok(t.includes('Role Vedoucí analytička'), `the role updates in time: ${t}`);
   await noWrites(core, n0, 'role change');
 });
 
