@@ -59,8 +59,8 @@ See [README](README.md) for conventions. Owner feedback on the Android app 0.14.
 
 ### FR-HOM-04 What opens (adds to AC-1)
 
-- **AC-2** *(changed by AC-3; D-3618)* **The last note, else the Menu page (D-3122; AP-2601).** A cold start shows the last opened note, as FR-HOM-04 AC-1. When that file is gone, or no note was ever opened, it shows `menu` with no error. Opening another vault does the same for that vault. No start writes to the vault. *(L5p for each core answer; LA)* Test: `fr_hom_04_ac2_landing_or_menu`
-- **AC-3** **The Menu page when it was the last page (D-3618).** With Mapa výletu the last note:
+- **AC-2** *(changed by AC-3; D-3619)* **The last note, else the Menu page (D-3122; AP-2601).** A cold start shows the last opened note, as FR-HOM-04 AC-1. When that file is gone, or no note was ever opened, it shows `menu` with no error. Opening another vault does the same for that vault. No start writes to the vault. *(L5p for each core answer; LA)* Test: `fr_hom_04_ac2_landing_or_menu`
+- **AC-3** **The Menu page when it was the last page (D-3619).** With Mapa výletu the last note:
   - after `Menu`, or after Back from the note to `menu`, the next start shows `menu`, with no error, and Back there stays in the app (D-3154);
   - after `Menu` and then a note or a day, the next start shows that note or day;
   - a page that is neither (Inbox, a type, Search, Settings) doesn't count: the start shows the last of note, day and `menu` shown before it;

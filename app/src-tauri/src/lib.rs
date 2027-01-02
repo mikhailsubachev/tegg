@@ -1052,7 +1052,7 @@ async fn nav_opened(state: State<'_, AppState>, path: Option<String>, route: Opt
     if let Some(p) = &path {
         core.record_open(p, SystemTime::now());
     }
-    // D-3618: the phone's Menu page is the last page too, but not an opened note.
+    // D-3619: the phone's Menu page is the last page too, but not an opened note.
     if route.as_deref() == Some("menu") {
         core.record_menu();
     }

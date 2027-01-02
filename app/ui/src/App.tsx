@@ -500,7 +500,7 @@ export function App() {
     const r = r0 ? (r0.id === 'today' ? todayRoute() : resolveRoute(r0)) : null;
     // On the phone the Menu page is the app's home: shown with no last note, and the root of Back (D-3122, D-3126).
     const home: Route = { id: isPhone() ? 'menu' : 'inbox' };
-    // `menu`: the Menu page was the last page (D-3618).
+    // `menu`: the Menu page was the last page (D-3619).
     const landing: Route = r ?? await ipc.vaultLast().then((last) => (last && last.path !== 'menu' ? (parseRoute(last.path)?.id === DAILY ? parseRoute(last.path)! : { id: 'note/<path>', param: last.path }) : home), () => home);
     if (navSeq.current !== since) return; // the user navigated while the vault opened: their page stays
     history.current.clear(); // D-171: the history starts with the landing route
@@ -846,7 +846,7 @@ export function App() {
     setNoteDaily(null);
     setCalendar(null);
     if (route?.id === 'note/<path>' && route.param) void ipc.navOpened(route.param).catch(() => {});
-    // D-3618 (FR-HOM-04 AC-3): the phone's home is remembered as the last page, so the next start shows it.
+    // D-3619 (FR-HOM-04 AC-3): the phone's home is remembered as the last page, so the next start shows it.
     if (route?.id === 'menu' && isPhone()) void ipc.navOpened(null, 'menu').catch(() => {});
     closePreview('route'); // v1-previews §3.3: a route change closes the preview
   }, [routeKey]);

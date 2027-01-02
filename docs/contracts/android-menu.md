@@ -19,8 +19,8 @@ Implements [android-menu.md](../acceptance/android-menu.md) (D-3120…D-3131; §
 reset(root: Route, then?: Route): void;
 ```
 
-- Landing (start, another vault, `__TEGG_ROUTE__`): `reset({ id: 'menu' }, landing)`. The landing is `vault_last`'s note or day, `menu` when its `path` is `menu` (D-3618), else `menu`.
-- Showing `menu` calls `nav_opened { path: null, route: 'menu' }` (D-3618): the core keeps it as the last page (`Core::record_menu`), with no recency.
+- Landing (start, another vault, `__TEGG_ROUTE__`): `reset({ id: 'menu' }, landing)`. The landing is `vault_last`'s note or day, `menu` when its `path` is `menu` (D-3619), else `menu`.
+- Showing `menu` calls `nav_opened { path: null, route: 'menu' }` (D-3619): the core keeps it as the last page (`Core::record_menu`), with no recency.
 - `Menu` (the bottom bar, the command `phone.menu`): on another route, the leave rules of `go` (flush, commit), then `reset({ id: 'menu' })`
   and the page at its top. On `menu`: `main` scrolls to 0; nothing else.
 - Opening a vault: `reset({ id: 'menu' })` at once, so a page opened before the landing has the root under it too.

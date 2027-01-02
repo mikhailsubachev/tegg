@@ -2461,7 +2461,7 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     },
     nav_opened: (a) => {
       // D-349: a daily route is recorded as the route, so the landing can reopen it.
-      // D-3618: so is the phone's Menu page.
+      // D-3619: so is the phone's Menu page.
       if (typeof a.route === 'string' && (a.route.startsWith('daily/') || a.route === 'menu')) { state.last = { path: a.route, id: null }; return null; }
       if (a.path == null) return null;
       const p = String(a.path).normalize('NFC'); const o = objects().find((x) => x.path === p); state.last = { path: p, id: o?.id ?? null }; return null;

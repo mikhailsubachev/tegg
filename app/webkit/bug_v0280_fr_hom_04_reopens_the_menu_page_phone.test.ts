@@ -1,5 +1,5 @@
 // The owner's report on 0.28.0 (2027-01-02): "On ANDROID when opening the app it never opens on home even if it was the
-// last opened page." Only notes and days were recorded as opened, so a start always went back to the last note. D-3618,
+// last opened page." Only notes and days were recorded as opened, so a start always went back to the last note. D-3619,
 // FR-HOM-04 AC-3: the Menu page, the phone's home, counts as the last page too. L5p (phone-webkit, phone-chromium): the
 // second start gets what the first one left as the last opened page.
 import { test } from '@playwright/test';

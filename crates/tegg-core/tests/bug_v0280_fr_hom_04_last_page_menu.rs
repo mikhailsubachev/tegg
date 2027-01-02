@@ -1,5 +1,5 @@
 //! The owner's report on 0.28.0 (2027-01-02): on Android the app never opens on its home, even when that was the last page.
-//! D-3618, FR-HOM-04 AC-3: the phone's Menu page is recorded as the last page; it is not an opened note (D-138).
+//! D-3619, FR-HOM-04 AC-3: the phone's Menu page is recorded as the last page; it is not an opened note (D-138).
 
 mod common;
 
