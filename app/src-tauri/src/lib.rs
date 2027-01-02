@@ -33,6 +33,8 @@ pub mod phone;
 pub mod syncservice;
 // docs/contracts/android-sync.md §28 (D-3609): compiled on every target, so the host tests run it.
 pub mod syncremove;
+// docs/contracts/ms3-shell.md §12.7 (D-3618): the pure part is compiled on every target, so the host tests run it.
+pub mod winframe;
 mod shell5b;
 mod shell6a;
 mod strings;
