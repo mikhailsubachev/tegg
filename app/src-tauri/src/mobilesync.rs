@@ -1139,13 +1139,15 @@ pub(crate) async fn sync_fetch(app: AppHandle, path: String, tap: bool) -> Resul
     Ok(())
 }
 
-/// §10.8 (D-2728, CP-22): removes the synced vault from this phone when everything is on Drive; no request.
+/// §10.8, §28 (D-2728, CP-22, D-3616): removes the synced vault from this phone when everything is on Drive. A vault whose
+/// Drive folder is gone is refused with `FolderGone`; `anyway` is the owner's answer to that.
 #[tauri::command]
-pub(crate) async fn sync_remove_vault(app: AppHandle, path: Option<String>) -> Result<(), IpcError> {
+pub(crate) async fn sync_remove_vault(app: AppHandle, path: Option<String>, anyway: Option<bool>) -> Result<(), IpcError> {
     blocking(move || {
+        let anyway = anyway.unwrap_or(false);
         let asked = path.map(PathBuf::from);
         if let Some(root) = asked.as_ref().filter(|p| !is_open(&app, p)) {
-            return remove_closed(&app, root);
+            return remove_closed(&app, root, anyway);
         }
         let w = open_worker(&app)?;
         // §28: another vault was opened since `path` was the open one.
@@ -1156,10 +1158,13 @@ pub(crate) async fn sync_remove_vault(app: AppHandle, path: Option<String>) -> R
         let vault_path = core.vault().root().to_string_lossy().into_owned();
         let recovery_dir = crate::mobile::files_dir(&app).join("recovery");
         // §23.3 (D-2794, D-2796): a listing or stat that fails refuses; recovery copies count as unsynced changes.
-        let pending = w.engine.pending(core.vault()).map_err(|e| err("CantCheck", e))?;
-        let count = pending + w.engine.conflicts().len() + crate::phone::recovery::count_vault(&recovery_dir, &vault_path);
-        if count > 0 {
-            return Err(IpcError { count: Some(count as u32), ..err("NotSynced", count) });
+        if !anyway {
+            refuse_gone(&app, &w.root)?;
+            let pending = w.engine.pending(core.vault()).map_err(|e| err("CantCheck", e))?;
+            let count = pending + w.engine.conflicts().len() + crate::phone::recovery::count_vault(&recovery_dir, &vault_path);
+            if count > 0 {
+                return Err(IpcError { count: Some(count as u32), ..err("NotSynced", count) });
+            }
         }
         let root = w.root.clone();
         let engine = w.engine.clone();
@@ -1185,7 +1190,7 @@ fn is_open(app: &AppHandle, root: &Path) -> bool {
 
 /// §28 (FR-VLT-01 AC-43, D-3609): removes a synced vault that isn't open when everything is on Drive; no request. The open
 /// vault, its worker and the start state are left alone.
-fn remove_closed(app: &AppHandle, asked: &Path) -> Result<(), IpcError> {
+fn remove_closed(app: &AppHandle, asked: &Path, anyway: bool) -> Result<(), IpcError> {
     let dirs = app.state::<AppState>().dirs.clone();
     // The list's own spelling (`Vault::open`'s): the vault key and the recovery copies go by it.
     let listed = tegg_vault::Vault::recent(&dirs).into_iter().map(|r| r.path).find(|p| nfc_path(p) == nfc_path(asked));
@@ -1196,6 +1201,9 @@ fn remove_closed(app: &AppHandle, asked: &Path) -> Result<(), IpcError> {
     let sh = shell(app);
     // Waits for a run that is still finishing before it takes the gate, so opening another vault isn't held up by it.
     retire_detached(&sh, root);
+    if !anyway {
+        refuse_gone(app, root)?; // also before the gate: Drive can take its time
+    }
     let m = app.state::<crate::mobile::Mobile>();
     let _gate = m.gate.lock().unwrap_or_else(|p| p.into_inner());
     // Opened (and perhaps closed again) meanwhile.
@@ -1203,11 +1211,14 @@ fn remove_closed(app: &AppHandle, asked: &Path) -> Result<(), IpcError> {
         return Err(err("CantCheck", "the vault was opened"));
     }
     retire_detached(&sh, root);
+    let vault_path = root.to_string_lossy().into_owned();
+    if anyway {
+        return remove_copy(app, root, &vault_path);
+    }
     if crate::syncremove::has_journal(&places(app), root) {
         return Err(err("CantCheck", "a rename hasn't finished"));
     }
     let recovery_dir = crate::mobile::files_dir(app).join("recovery");
-    let vault_path = root.to_string_lossy().into_owned();
     let engine = engine_for(app, root, Arc::default()).map_err(|e| err("CantCheck", e.message))?.engine;
     let count = tegg_sync::closed_vault_pending(&engine, root, &dirs).map_err(|e| err("CantCheck", e))?
         + crate::phone::recovery::count_vault(&recovery_dir, &vault_path);
@@ -1218,13 +1229,22 @@ fn remove_closed(app: &AppHandle, asked: &Path) -> Result<(), IpcError> {
     remove_copy(app, root, &vault_path)
 }
 
+/// D-3616: the copy on Drive that the question promises isn't there, and nothing of the vault can sync any more.
+fn refuse_gone(app: &AppHandle, root: &Path) -> Result<(), IpcError> {
+    let sh = shell(app);
+    if tegg_sync::folder_gone(sh.remote().as_ref(), &sh.state_dir(root)) {
+        return Err(err("FolderGone", "the vault's Drive folder can't be found"));
+    }
+    Ok(())
+}
+
 fn places(app: &AppHandle) -> crate::syncremove::Places {
     let sh = shell(app);
     crate::syncremove::Places { synced: sh.synced_root.clone(), sync: sh.sync_root.clone(), app: app.state::<AppState>().dirs.root.clone() }
 }
 
 /// §10.8, §28: the vault's folder, sync state, index, journals, recovery copies and its place on the list go; the files
-/// last. The caller checked that everything is on Drive and holds the gate.
+/// last. The caller checked that everything is on Drive, or has the owner's `anyway`, and holds the gate.
 fn remove_copy(app: &AppHandle, root: &Path, vault_path: &str) -> Result<(), IpcError> {
     let places = places(app);
     crate::syncremove::take_out(&places, root).map_err(|e| err("Io", e))?;

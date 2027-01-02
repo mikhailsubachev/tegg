@@ -40,7 +40,8 @@ export const syncIpc = {
   signOut: () => invoke<void>('sync_sign_out'),
   fetch: (path: string, tap: boolean) => invoke<void>('sync_fetch', { path, tap }),
   /** §28 (D-3609): `path` is a synced vault that isn't open; without it, the open one. */
-  removeVault: (path?: string) => invoke<void>('sync_remove_vault', path === undefined ? {} : { path }),
+  /** `anyway`: the owner's answer to a `FolderGone` refusal (D-3616). */
+  removeVault: (path?: string, anyway = false) => invoke<void>('sync_remove_vault', { ...(path === undefined ? {} : { path }), ...(anyway ? { anyway } : {}) }),
   /** §23.1 (D-2792): the owner's answer to held deletions; the core starts the run. */
   held: (choice: 'trash' | 'download') => invoke<void>('sync_held', { choice }),
   conflictKeep: (path: string, version?: 'file' | 'copy') => invoke<void>('sync_conflict_keep', version === undefined ? { path } : { path, version }),
