@@ -34,7 +34,7 @@ All commands are `async`; errors are `{ kind, message }`. New error kinds: `NotE
 | --- | --- | --- | --- |
 | `vault_create` | `parent`, `name`, `kind: 'empty' \| 'starter'` | `VaultInfo` | `Vault::create` (ms1-core §3.2), NFC name, then opens it like `vault_open`. Errors `NotEmpty`, `NameTaken`, `Io`; `'starter'` returns `Unsupported` until 3D (D-92). |
 | `vault_pick_dir` | — | `string \| null` | Shows the folder dialog (or honours `TEGG_TEST_PICK_DIR`); `null` = cancelled. Replaces the direct `plugin-dialog` call so the test hook has one place. |
-| `vault_last` | — | `LastOpenedDto \| null` | The launch landing's note (AP-76): by path if the file exists; else the indexed object with the same `id`; `null` if neither exists or the object is in `.trash/`. Never writes. |
+| `vault_last` | — | `LastOpenedDto \| null` | The launch landing's note (AP-76): by path if the file exists; else the indexed object with the same `id`; `null` if neither exists or the object is in `.trash/`. Never writes. On the phone `path` is `menu` when its Menu page was the last page (D-3619). |
 | `vault_types` | — | `TypeDefDto[]` | One per `.tegg/types/*.yml`, NFC keys, read-only; full schema is `tegg-schema` in 3D (AR-07). Order is not guaranteed; the UI orders the list (§3.6). |
 | `index_type_counts` | — | `Record<string, number>` | Object count per `type` value of indexed objects, untyped files as `page` (D-103), templates and `.trash/` excluded (FR-TPL-07, D-102). Types with no objects are absent. Types without a definition appear under their raw value (AP-65). |
 | `index_list` | `type` | `ObjectRowDto[]` | The objects of one type, same exclusions as the counts, in no particular order (the UI sorts, AP-66, AP-67). |
