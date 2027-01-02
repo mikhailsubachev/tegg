@@ -220,21 +220,20 @@ fn fr_vlt_01_ac44_pending_of_a_closed_vault_fails_when_files_cannot_be_listed() 
 }
 
 #[test]
-fn fr_vlt_01_ac44_pending_of_a_closed_vault_fails_before_the_first_run_ends() {
+fn fr_vlt_01_ac44_pending_of_a_closed_vault_before_the_first_run_ends() {
     let fx = paired();
-    // Every note is on the phone already, so only the unfinished first run can be the reason for the error.
+    // Files on the phone that no run brought there: Drive may lack them, so each one counts (D-3616).
+    let n = tree().len() - 1;
     for (p, b) in tree().iter().filter(|(p, _)| p.as_str() != MAPA) {
         let to = fx.root.join(p);
         std::fs::create_dir_all(to.parent().expect("parent")).expect("setup: folder");
         std::fs::write(to, b).expect("setup: phone file");
     }
-    let got = fx.closed();
-    assert!(got.is_err(), "the first run hasn't started: an error, not a count: {got:?}");
+    fx.counts(n, "the first run hasn't started");
     fx.remote.offline(true);
     let r = fx.engine().first_run(&fx.root, &fx.dirs);
     assert_eq!(r.outcome, RunOutcome::Stopped(SyncStatus::Offline), "setup: the first run stops");
-    let got = fx.closed();
-    assert!(got.is_err(), "the first run stopped halfway: an error, not a count: {got:?}");
+    fx.counts(n, "the first run stopped before it compared them");
     fx.remote.offline(false);
     let r = fx.engine().first_run(&fx.root, &fx.dirs);
     assert_eq!(r.outcome, RunOutcome::Settled, "setup: the first run finishes");

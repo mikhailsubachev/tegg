@@ -13,7 +13,8 @@ const same = (a: string, b: string) => a.normalize('NFC') === b.normalize('NFC')
 
 /** The latest removal, which `Undo` takes back. */
 type Removed = { text: string; entries: RecentPlaceDto[] };
-type Ask = { body: string; remove: RecentVaultDto | null; before?: Before; opener?: HTMLElement | null };
+/** `anyway`: the second question, about a vault whose Drive folder is gone (D-3616). */
+type Ask = { body: string; remove: RecentVaultDto | null; anyway?: boolean; before?: Before; opener?: HTMLElement | null };
 
 /** The palette's `Remove vaults not found`: set by the mounted vault menu. */
 export const vaultMenuCommand: { removeMissing: (() => void) | null } = { removeMissing: null };
@@ -77,11 +78,11 @@ export function useRecentVaults(openPath: string | null) {
     else void unlist([r], before);
   };
   // Not in turn: it can wait for a sync that is still finishing, and the other rows stay usable meanwhile.
-  const removeSynced = async (r: RecentVaultDto, before?: Before, opener?: HTMLElement | null) => {
+  const removeSynced = async (r: RecentVaultDto, anyway: boolean, before?: Before, opener?: HTMLElement | null) => {
     const at = shown.current;
     setLeaving((l) => [...l, r.path]);
     try {
-      await syncIpc.removeVault(r.path);
+      await syncIpc.removeVault(r.path, anyway);
       if (at !== shown.current) return;
       before?.([r]);
       without([r.path]);
@@ -91,6 +92,7 @@ export function useRecentVaults(openPath: string | null) {
       const kind = errorKind(e);
       const count = Number((e as { message?: string }).message) || 1;
       if (kind === 'NotSynced') setAsk({ body: t('sync.removeRefused', { count }), remove: null, opener });
+      else if (kind === 'FolderGone') setAsk({ body: t('sync.removeGone', { name: r.name }), remove: r, anyway: true, before, opener });
       else if (kind === 'CantCheck') setAsk({ body: t('sync.removeCantCheck'), remove: null, opener });
       else await load(); // it isn't there any more, or not synced: show what is true
     } finally {
@@ -124,7 +126,7 @@ export function useRecentVaults(openPath: string | null) {
       <div className="phone-sheet-buttons">
         <button type="button" data-command="sync.cancel" onClick={() => setAsk(null)}>{t(ask.remove ? 'sync.cancel' : 'dialog.close')}</button>
         {ask.remove && (
-          <button type="button" className="primary" data-command="sync.confirm" onClick={() => { const { remove: r, before, opener } = ask; setAsk(null); void removeSynced(r!, before, opener); }}>{t('sync.removeButton')}</button>
+          <button type="button" className="primary" data-command="sync.confirm" onClick={() => { const { remove: r, anyway, before, opener } = ask; setAsk(null); void removeSynced(r!, !!anyway, before, opener); }}>{t(ask.anyway ? 'sync.removeAnyway' : 'sync.removeButton')}</button>
         )}
       </div>
     </Sheet>

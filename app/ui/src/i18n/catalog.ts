@@ -741,6 +741,8 @@ export const en: Catalog = {
   'sync.remove': 'Remove from this phone',
   'sync.removeButton': 'Remove',
   'sync.removeConfirm': 'Remove “{name}” from this phone? The vault stays on Google Drive.',
+  'sync.removeGone': "The folder of “{name}” can't be found on Google Drive. This phone may hold the only copy of its notes, and removing the vault deletes it.",
+  'sync.removeAnyway': 'Remove anyway',
   'sync.removeCantCheck': "Tegg can't check this vault's changes. Nothing was removed.",
   'sync.removeRefused': { one: "{count} change isn't on Google Drive yet. Sync first.", other: "{count} changes aren't on Google Drive yet. Sync first." },
   'sync.sharedVault': 'Built-in sync works for vaults that Tegg keeps in its own storage. Set one up from Google Drive in the vault chooser.',

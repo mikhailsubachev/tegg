@@ -1974,7 +1974,7 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     vault_pick_dir: () => (opts.pickDir === undefined ? null : opts.pickDir),
     vault_last: () => {
       if (!state.vault || !state.last) return null;
-      if (/^daily\/\d{4}-\d{2}-\d{2}$/.test(state.last.path)) return { ...state.last };
+      if (/^daily\/\d{4}-\d{2}-\d{2}$/.test(state.last.path) || state.last.path === 'menu') return { ...state.last };
       const objs = objects();
       if (state.vault.files[state.last.path] !== undefined && !excluded(state.last.path)) return { ...state.last };
       const byId = state.last.id ? objs.find((o) => o.id === state.last!.id) : undefined;
@@ -2461,7 +2461,8 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     },
     nav_opened: (a) => {
       // D-349: a daily route is recorded as the route, so the landing can reopen it.
-      if (typeof a.route === 'string' && a.route.startsWith('daily/')) { state.last = { path: a.route, id: null }; return null; }
+      // D-3619: so is the phone's Menu page.
+      if (typeof a.route === 'string' && (a.route.startsWith('daily/') || a.route === 'menu')) { state.last = { path: a.route, id: null }; return null; }
       if (a.path == null) return null;
       const p = String(a.path).normalize('NFC'); const o = objects().find((x) => x.path === p); state.last = { path: p, id: o?.id ?? null }; return null;
     },

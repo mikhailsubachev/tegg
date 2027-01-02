@@ -33,6 +33,8 @@ pub mod phone;
 pub mod syncservice;
 // docs/contracts/android-sync.md §28 (D-3609): compiled on every target, so the host tests run it.
 pub mod syncremove;
+// docs/contracts/ms3-shell.md §12.7 (D-3618): the pure part is compiled on every target, so the host tests run it.
+pub mod winframe;
 mod shell5b;
 mod shell6a;
 mod strings;
@@ -1051,6 +1053,10 @@ async fn nav_opened(state: State<'_, AppState>, path: Option<String>, route: Opt
     // D-349: a daily route is recorded by its route (virtual or not), so the launch landing can reopen it.
     if let Some(p) = &path {
         core.record_open(p, SystemTime::now());
+    }
+    // D-3619: the phone's Menu page is the last page too, but not an opened note.
+    if route.as_deref() == Some("menu") {
+        core.record_menu();
     }
     if let Some(r) = route.filter(|r| r.starts_with("daily/")) {
         core.record_open(&r, SystemTime::now());
@@ -2164,15 +2170,19 @@ fn desktop_run() {
             let dirs = app.state::<AppState>().dirs.clone();
             // The main window is built here so the init script runs before the UI (no flash of the wrong theme). A
             // login launch starts with it hidden: menu bar and hotkeys only (D-547).
-            tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
+            let main = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
                 .title(APP_NAME)
-                .inner_size(1280.0, 800.0)
-                .min_inner_size(800.0, 500.0)
+                .min_inner_size(winframe::MIN_SIZE.0, winframe::MIN_SIZE.1)
                 .title_bar_style(tauri::TitleBarStyle::Overlay)
                 .hidden_title(true)
                 .visible(!shell5b::launched_at_login())
-                .initialization_script(&init_script(&dirs))
-                .build()?;
+                .initialization_script(&init_script(&dirs));
+            // D-3618 (FR-UX-02 AC-27): where the window was the last time.
+            match winframe::initial(&handle, &dirs.root) {
+                Some(f) => main.inner_size(f.width, f.height).position(f.x, f.y),
+                None => main.inner_size(winframe::DEFAULT_SIZE.0, winframe::DEFAULT_SIZE.1),
+            }
+            .build()?;
             // ms5-capture §1: the pre-warmed capture window and panel, the status item, the global hotkeys.
             shell5b::build_windows(&handle)?;
             shell5b::setup_hotkeys(&handle);
@@ -2227,6 +2237,12 @@ fn desktop_run() {
             // `app_quit` when the note is saved or the user chose to quit anyway (D-196). Closing a window only hides
             // it: the app keeps running in the menu bar (FR-CAP-03 AC-1).
             let allowed = ALLOW_EXIT.load(std::sync::atomic::Ordering::SeqCst);
+            // D-3618 (FR-UX-02 AC-27): the window's frame is stored after a change and once more at the quit.
+            match &event {
+                tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_), .. } if label == "main" => winframe::changed(app),
+                tauri::RunEvent::ExitRequested { .. } => winframe::store(app),
+                _ => {}
+            }
             match event {
                 tauri::RunEvent::ExitRequested { api, code, .. } if code.is_none() && !allowed => {
                     api.prevent_exit();

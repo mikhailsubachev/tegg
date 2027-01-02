@@ -34,7 +34,7 @@ All commands are `async`; errors are `{ kind, message }`. New error kinds: `NotE
 | --- | --- | --- | --- |
 | `vault_create` | `parent`, `name`, `kind: 'empty' \| 'starter'` | `VaultInfo` | `Vault::create` (ms1-core §3.2), NFC name, then opens it like `vault_open`. Errors `NotEmpty`, `NameTaken`, `Io`; `'starter'` returns `Unsupported` until 3D (D-92). |
 | `vault_pick_dir` | — | `string \| null` | Shows the folder dialog (or honours `TEGG_TEST_PICK_DIR`); `null` = cancelled. Replaces the direct `plugin-dialog` call so the test hook has one place. |
-| `vault_last` | — | `LastOpenedDto \| null` | The launch landing's note (AP-76): by path if the file exists; else the indexed object with the same `id`; `null` if neither exists or the object is in `.trash/`. Never writes. |
+| `vault_last` | — | `LastOpenedDto \| null` | The launch landing's note (AP-76): by path if the file exists; else the indexed object with the same `id`; `null` if neither exists or the object is in `.trash/`. Never writes. On the phone `path` is `menu` when its Menu page was the last page (D-3619). |
 | `vault_types` | — | `TypeDefDto[]` | One per `.tegg/types/*.yml`, NFC keys, read-only; full schema is `tegg-schema` in 3D (AR-07). Order is not guaranteed; the UI orders the list (§3.6). |
 | `index_type_counts` | — | `Record<string, number>` | Object count per `type` value of indexed objects, untyped files as `page` (D-103), templates and `.trash/` excluded (FR-TPL-07, D-102). Types with no objects are absent. Types without a definition appear under their raw value (AP-65). |
 | `index_list` | `type` | `ObjectRowDto[]` | The objects of one type, same exclusions as the counts, in no particular order (the UI sorts, AP-66, AP-67). |
@@ -469,6 +469,35 @@ impl Vault {
 - `data-command`: `vault.remove` (×), `vault.undoRemove` (`Undo`), `vault.removeMissing` (the item, and the palette's `Remove vaults not found`, `needsVault: true`).
 - Catalog: `vault.remove` = `Remove {name} from the list`; `vault.removed` = `Removed “{name}” from the list`; `vault.removedCount` = `Removed {count} vault(s) from the list`; `vault.undoRemove` = `Undo`; `vault.removeMissing` = `Remove {count} vaults not found`; `cmd.removeMissingVaults` = `Remove vaults not found`. The ×'s tooltip is `vault.removeTip` = `Remove from list`.
 - Fake core (L5): `vault_recent_remove` and `vault_recent_restore` change `recent` with these rules; neither counts as a vault write.
+
+### 12.7 The window's size and position (D-3618; FR-UX-02 AC-27…AC-30)
+
+`app/src-tauri/src/winframe.rs`, `pub mod winframe` of `tegg_app_lib`; the functions below are pure apart from the one file and compiled on every target, the wiring to the window is desktop-only. No IPC command and no UI part.
+
+```rust
+pub const FILE: &str = "window-state.json";            // in the Application Support root (AppDirs.root)
+pub const DEFAULT_SIZE: (f64, f64) = (1280.0, 800.0);
+pub const MIN_SIZE: (f64, f64) = (800.0, 500.0);
+
+/// Points, from the top left of the main display; y grows downwards. File: {"x":…,"y":…,"width":…,"height":…}
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Frame { pub x: f64, pub y: f64, pub width: f64, pub height: f64 }
+/// `bounds`: the whole display; `work`: without the menu bar and the Dock.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Display { pub bounds: Frame, pub work: Frame }
+
+/// None: missing, unreadable, not finite, or a width or height of 0 or less.
+pub fn load(root: &Path) -> Option<Frame>;
+/// Ok(false): the file already holds this frame and isn't written.
+pub fn save(root: &Path, frame: &Frame) -> io::Result<bool>;
+/// AC-28. `displays[0]` is the main display; with no displays the frame is returned with the minimum size applied.
+pub fn place(saved: Frame, displays: &[Display]) -> Frame;
+```
+
+- `place`, in order: raise the size to `MIN_SIZE`; (a) wholly on the displays' `bounds` together: unchanged; (b) the title bar (the frame's top 44 pt) overlaps some display's `work` by at least 100 pt in width and 20 pt in height, and the frame is no wider and no higher than that display's `bounds`: unchanged; (c) no overlap with any display: centred in `displays[0].work`, the size limited to it; (d) otherwise: the size limited to the `work` of the display with the largest overlap, then moved by the smallest distance that puts it inside. A work area smaller than `MIN_SIZE` keeps `MIN_SIZE` and the work area's top left corner.
+- With no stored frame the window has `DEFAULT_SIZE`, limited to and centred in `displays[0].work`. On equal overlaps in (d) the earlier display wins. `save` creates a missing root folder.
+- The main window is built with the placed frame, so it never jumps after it appears. A hidden login launch (D-547) uses it too.
+- While the app runs, a move or resize stores the frame within 1 s, at most twice a second; a normal quit stores it once more. In full screen nothing is stored.
 
 ### 12.4 Tests
 
